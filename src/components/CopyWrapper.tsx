@@ -61,7 +61,11 @@ export default function CopyWrapper({
 
   useEffect(() => {
     const gsap = getGsap();
-    if (!wrapperRef.current || !start || !gsap) return;
+    if (!wrapperRef.current || !start) return;
+    if (!gsap) {
+      wrapperRef.current.style.opacity = '1';
+      return;
+    }
 
     revertFnsRef.current = [];
     targetsRef.current = [];
@@ -85,17 +89,31 @@ export default function CopyWrapper({
       ctx = gsap.context(() => {
         childElements.forEach((el) => {
           const originalHtml = el.innerHTML;
+          const hadAriaLabel = el.hasAttribute('aria-label');
+          const originalAriaLabel = el.getAttribute('aria-label');
           revertFnsRef.current.push(() => {
             el.innerHTML = originalHtml;
+            if (hadAriaLabel && originalAriaLabel !== null) {
+              el.setAttribute('aria-label', originalAriaLabel);
+            } else {
+              el.removeAttribute('aria-label');
+            }
           });
 
           const rawText = serializeElementWithBr(el);
+          const cleanAccessibleText = rawText
+            .replace(/<br\s*\/?>/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (cleanAccessibleText && !hadAriaLabel) {
+            el.setAttribute('aria-label', cleanAccessibleText);
+          }
+
           const tokens = tokenizeCopyText(rawText);
 
           el.innerHTML = '';
 
           if (splitBy === 'lines') {
-            // Split by explicit <br> lines or wrap the whole block in a line mask while keeping words intact
             let currentLineMask = document.createElement('span');
             currentLineMask.style.display = 'inline-block';
             currentLineMask.style.overflow = 'hidden';
@@ -109,6 +127,7 @@ export default function CopyWrapper({
 
             tokens.forEach((token) => {
               if (token.type === 'br') {
+                el.appendChild(document.createTextNode(' '));
                 el.appendChild(document.createElement('br'));
                 currentLineMask = document.createElement('span');
                 currentLineMask.style.display = 'inline-block';
@@ -132,16 +151,16 @@ export default function CopyWrapper({
             return;
           }
 
-          // splitBy === 'chars'
-          // Preserve all <br> tags and wrap words in inline-block whitespace-nowrap with natural spaces
           tokens.forEach((token) => {
             if (token.type === 'br') {
+              el.appendChild(document.createTextNode(' '));
               el.appendChild(document.createElement('br'));
             } else if (token.type === 'space') {
               el.appendChild(document.createTextNode(' '));
             } else if (token.type === 'word' && token.chars) {
               const wordSpan = document.createElement('span');
               wordSpan.className = 'inline-block whitespace-nowrap';
+              wordSpan.setAttribute('aria-hidden', 'true');
 
               token.chars.forEach((ch, idx) => {
                 const maskSpan = document.createElement('span');

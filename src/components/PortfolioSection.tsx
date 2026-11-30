@@ -1,29 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getGsap } from '../utils/gsapGlobal';
 import { SHOWCASE_PROJECTS } from '../data/tekbrandifyData';
+import { getGsap } from '../utils/gsapGlobal';
 import CopyWrapper from './CopyWrapper';
 import { useGetInTouchModal } from './GetInTouchModal';
 
 export default function PortfolioSection() {
   const dotRefs = useRef<Array<HTMLSpanElement | null>>([]);
-  const progressBarRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const circleClipRef = useRef<HTMLDivElement>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const reducedMotionRef = useRef(false);
+  const [prefersReduced, setPrefersReduced] = useState(false);
+  const prefersReducedRef = useRef(false);
   const { openCaseStudy } = useGetInTouchModal();
 
   useEffect(() => {
     const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotionRef.current = mql.matches;
-    const raf = window.requestAnimationFrame(() => setReducedMotion(mql.matches));
+    prefersReducedRef.current = mql.matches;
+    const rafId = window.requestAnimationFrame(() => setPrefersReduced(mql.matches));
     const onChange = (e: MediaQueryListEvent) => {
-      reducedMotionRef.current = e.matches;
-      setReducedMotion(e.matches);
+      prefersReducedRef.current = e.matches;
+      setPrefersReduced(e.matches);
     };
     mql.addEventListener('change', onChange);
     return () => {
-      window.cancelAnimationFrame(raf);
+      window.cancelAnimationFrame(rafId);
       mql.removeEventListener('change', onChange);
     };
   }, []);
@@ -32,14 +32,14 @@ export default function PortfolioSection() {
     const gsap = getGsap();
     if (!gsap) return;
 
-    const steps = SHOWCASE_PROJECTS.length - 1; // 3 (so snapTo: 1/3)
+    const steps = SHOWCASE_PROJECTS.length - 1;
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: '#portfolio',
         start: '10% top',
         end: 'bottom bottom',
         scrub: true,
-        ...(reducedMotionRef.current
+        ...(prefersReducedRef.current
           ? {}
           : {
               snap: {
@@ -51,7 +51,7 @@ export default function PortfolioSection() {
       },
     });
 
-    gsap.set(progressBarRef.current, { scaleY: 0 });
+    gsap.set(lineRef.current, { scaleY: 0 });
     if (dotRefs.current[0]) {
       gsap.set(dotRefs.current[0], { backgroundColor: '#ffffff', borderColor: '#ffffff' });
     }
@@ -63,7 +63,7 @@ export default function PortfolioSection() {
 
     gsap.set(cardRefs.current.filter(Boolean), { filter: 'brightness(1)' });
 
-    if (reducedMotionRef.current) {
+    if (prefersReducedRef.current) {
       cardRefs.current.slice(1).forEach((card) => {
         if (card) gsap.set(card, { opacity: 0 });
       });
@@ -73,57 +73,59 @@ export default function PortfolioSection() {
       });
     }
 
-    tl.to(progressBarRef.current, { scaleY: 1, ease: 'none', duration: steps }, 0);
+    tl.to(lineRef.current, { scaleY: 1, ease: 'none', duration: steps }, 0);
 
     for (let i = 0; i < steps; i += 1) {
       const nextCard = cardRefs.current[i + 1];
       const currentCard = cardRefs.current[i];
       const nextDot = dotRefs.current[i + 1];
 
-      if (reducedMotionRef.current) {
-        if (nextCard) tl.to(nextCard, { opacity: 1, ease: 'none', duration: 1 }, i);
-      } else {
-        if (nextCard) tl.to(nextCard, { yPercent: 0, ease: 'power2.inOut', duration: 1 }, i);
+      if (prefersReducedRef.current) {
+        if (nextCard) {
+          tl.to(nextCard, { opacity: 1, ease: 'none', duration: 1 }, i);
+        }
+      } else if (nextCard) {
+        tl.to(nextCard, { yPercent: 0, ease: 'power2.inOut', duration: 1 }, i);
       }
 
       if (currentCard) {
         tl.to(currentCard, { filter: 'brightness(0.3)', ease: 'power2.inOut', duration: 1 }, i);
       }
+
       if (nextDot) {
         tl.set(nextDot, { backgroundColor: '#ffffff', borderColor: '#ffffff' }, i + 1);
       }
     }
 
-    let clipTween1: any;
-    let clipTween2: any;
+    let circleMoveTween: any;
+    let circleClipTween: any;
 
-    if (!reducedMotionRef.current) {
-      if (globalThis.innerWidth > 1024) {
-        clipTween1 = gsap.to('.circle-clip', {
-          yPercent: -70,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#portfolio',
-            start: 'top bottom',
-            end: '30% bottom',
-            scrub: true,
-          },
-        });
-      } else {
-        clipTween1 = gsap.to('.circle-clip', {
-          yPercent: -50,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#portfolio',
-            start: 'top bottom',
-            end: '30% bottom',
-            scrub: true,
-          },
-        });
-      }
+    if (!prefersReducedRef.current) {
+      circleMoveTween =
+        globalThis.innerWidth > 1024
+          ? gsap.to('.circle-clip', {
+              yPercent: -70,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '#portfolio',
+                start: 'top bottom',
+                end: '30% bottom',
+                scrub: true,
+              },
+            })
+          : gsap.to('.circle-clip', {
+              yPercent: -50,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '#portfolio',
+                start: 'top bottom',
+                end: '30% bottom',
+                scrub: true,
+              },
+            });
 
       gsap.set(circleClipRef.current, { clipPath: 'ellipse(150% 100% at 50% 100%)' });
-      clipTween2 = gsap.to(circleClipRef.current, {
+      circleClipTween = gsap.to(circleClipRef.current, {
         clipPath: 'ellipse(60% 100% at 50% 100%)',
         ease: 'power2.out',
         scrollTrigger: {
@@ -138,17 +140,17 @@ export default function PortfolioSection() {
     return () => {
       tl.scrollTrigger?.kill();
       tl.kill();
-      clipTween1?.scrollTrigger?.kill();
-      clipTween1?.kill();
-      clipTween2?.scrollTrigger?.kill();
-      clipTween2?.kill();
+      circleMoveTween?.scrollTrigger?.kill();
+      circleMoveTween?.kill();
+      circleClipTween?.scrollTrigger?.kill();
+      circleClipTween?.kill();
     };
   }, []);
 
   return (
     <section
       className={`relative w-screen h-[360vh] text-white ${
-        reducedMotion ? 'pt-[8vw]' : 'pt-[8vw] max-[1025px]:pt-[30vw]'
+        prefersReduced ? 'pt-[8vw]' : 'pt-[8vw] max-[1025px]:pt-[30vw]'
       }`}
       id="portfolio"
     >
@@ -168,7 +170,7 @@ export default function PortfolioSection() {
           <div className="w-[32%] relative max-md:w-full max-[1025px]:w-[55%]">
             <div className="absolute left-1 bg-white/20 top-[2.5vw] max-[1025px]:top-[1vw] h-[21vw] max-[1025px]:h-[33vw] max-md:h-[54vw] w-px" />
             <div
-              ref={progressBarRef}
+              ref={lineRef}
               className="absolute left-1 bg-white origin-top top-[2.5vw] max-[1025px]:top-[1vw] h-[21vw] max-[1025px]:h-[33vw] max-md:h-[54vw] w-px"
             />
 

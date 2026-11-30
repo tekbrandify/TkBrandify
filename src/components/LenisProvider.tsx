@@ -1,66 +1,94 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { getGsap, getScrollTrigger, getLenisClass } from '../utils/gsapGlobal';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { getGsap, getLenisClass, getScrollTrigger } from '../utils/gsapGlobal';
 
-interface LenisInstance {
+export interface LenisInstance {
   start: () => void;
   stop: () => void;
   raf: (time: number) => void;
+  scrollTo: (
+    target: string | number | HTMLElement,
+    options?: {
+      offset?: number;
+      immediate?: boolean;
+      duration?: number;
+      easing?: (t: number) => number;
+    }
+  ) => void;
+  on: (event: string, callback: (...args: any[]) => void) => void;
+  off?: (event: string, callback: (...args: any[]) => void) => void;
   destroy: () => void;
-  scrollTo: (target: any, options?: any) => void;
-  on: (event: string, cb: (...args: any[]) => void) => void;
 }
 
 const LenisContext = createContext<LenisInstance | null>(null);
 
 export function LenisProvider({ children }: { children: React.ReactNode }) {
-  const [lenis, setLenis] = useState<LenisInstance | null>(null);
-  const reqIdRef = useRef<number | null>(null);
+  const [lenisInstance, setLenisInstance] = useState<LenisInstance | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const prefersReduced =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setLenisInstance(null);
+      return;
+    }
+
     const LenisClass = getLenisClass();
+    if (!LenisClass) {
+      setLenisInstance(null);
+      return;
+    }
+
+    const lenis: LenisInstance = new LenisClass({
+      duration: 1.15,
+      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.5,
+    });
+
+    setLenisInstance(lenis);
+
     const gsap = getGsap();
     const ScrollTrigger = getScrollTrigger();
 
-    if (!LenisClass) return;
+    const handleScroll = () => {
+      ScrollTrigger?.update?.();
+    };
+    lenis.on('scroll', handleScroll);
 
-    const instance: LenisInstance = new LenisClass({
-      duration: 1.2,
-      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-    });
+    let rafId: number | null = null;
+    let tickerFn: ((time: number) => void) | null = null;
 
-    if (ScrollTrigger && instance.on) {
-      instance.on('scroll', ScrollTrigger.update);
-    }
-
-    if (gsap && gsap.ticker) {
-      const update = (time: number) => {
-        instance.raf(time * 1000);
+    if (gsap?.ticker) {
+      tickerFn = (time: number) => {
+        lenis.raf(time * 1000);
       };
-      gsap.ticker.add(update);
+      gsap.ticker.add(tickerFn);
       gsap.ticker.lagSmoothing(0);
-      setLenis(instance);
-      return () => {
-        gsap.ticker.remove(update);
-        instance.destroy();
-      };
     } else {
-      const raf = (time: number) => {
-        instance.raf(time);
-        reqIdRef.current = requestAnimationFrame(raf);
+      const loop = (time: number) => {
+        lenis.raf(time);
+        rafId = window.requestAnimationFrame(loop);
       };
-      reqIdRef.current = requestAnimationFrame(raf);
-      setLenis(instance);
-      return () => {
-        if (reqIdRef.current) cancelAnimationFrame(reqIdRef.current);
-        instance.destroy();
-      };
+      rafId = window.requestAnimationFrame(loop);
     }
+
+    return () => {
+      if (tickerFn && gsap?.ticker) {
+        gsap.ticker.remove(tickerFn);
+      }
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      lenis.destroy();
+      setLenisInstance(null);
+    };
   }, []);
 
-  return <LenisContext.Provider value={lenis}>{children}</LenisContext.Provider>;
+  return <LenisContext.Provider value={lenisInstance}>{children}</LenisContext.Provider>;
 }
 
-export function useLenis() {
+export function useLenis(): LenisInstance | null {
   return useContext(LenisContext);
 }

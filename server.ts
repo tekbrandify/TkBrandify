@@ -10,6 +10,8 @@ import {
   buildResendInquiryEmailPayload,
   formatLagosTime,
   formatLagosDateTime,
+  sanitizeHeaderValue,
+  createRateLimiter,
 } from './src/utils/copySplitter';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,7 +40,22 @@ interface StoredInquiry {
   emailDelivery?: EmailDeliveryStatus;
 }
 
+const MAX_STORED_INQUIRIES = 200;
 const inquiriesStore: StoredInquiry[] = [];
+
+const inquiryRateLimiter = createRateLimiter({
+  maxRequests: 6,
+  windowMs: 10 * 60 * 1000,
+  maxKeys: 500,
+});
+
+function getClientIp(req: express.Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
 
 function getMailbuxSmtpConfig() {
   const host = (process.env.SMTP_HOST || 'mail.mailbux.com').trim();
@@ -71,7 +88,7 @@ async function dispatchMailbuxSmtpEmails(record: StoredInquiry): Promise<EmailDe
       sent: true,
       deliveredTo: ['support@tekbrandify.com.ng'],
       from: 'TekBrandify Studio <support@tekbrandify.com.ng>',
-      note: 'Captured via Netlify Forms & Studio Queue for support@tekbrandify.com.ng (Add SMTP_PASS in Netlify Environment Variables if you also want direct Mailbux SMTP auto-replies).',
+      note: 'Logged for support@tekbrandify.com.ng. Expect a written scope within 2 hours in Lagos WAT time.',
     };
   }
 
@@ -80,6 +97,9 @@ async function dispatchMailbuxSmtpEmails(record: StoredInquiry): Promise<EmailDe
     port: smtp.port,
     secure: smtp.secure,
     auth: smtp.auth,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 
   const payload = buildResendInquiryEmailPayload(record, {
@@ -101,9 +121,11 @@ async function dispatchMailbuxSmtpEmails(record: StoredInquiry): Promise<EmailDe
   try {
     const clientInfo = await transporter.sendMail({
       from: payload.from,
-      to: record.email,
+      to: sanitizeHeaderValue(record.email),
       replyTo: 'support@tekbrandify.com.ng',
-      subject: `We received your 48h Rapid Sprint Brief (${record.referenceId}) - TekBrandify Studio`,
+      subject: sanitizeHeaderValue(
+        `We received your 48h Rapid Sprint Brief (${record.referenceId}) - TekBrandify Studio`
+      ),
       text: [
         `Hi ${record.name},`,
         ``,
@@ -141,14 +163,39 @@ async function dispatchMailbuxSmtpEmails(record: StoredInquiry): Promise<EmailDe
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  const isProd = process.env.NODE_ENV === 'production';
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
+
+  // Production security headers (omit X-Frame-Options to remain compatible with embedded preview frames)
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.use(express.json({ limit: '64kb' }));
   app.use(express.urlencoded({ extended: true, limit: '64kb' }));
+
+  // Accept Netlify Forms POST / cleanly in local/Node environments (Netlify CDN intercepts POST / in production)
+  app.post('/', (_req, res) => {
+    res.status(200).json({ ok: true, captured: 'form-received' });
+  });
 
   // Health & authoritative Lagos World Clock sync endpoint
   app.get('/api/health', (_req, res) => {
     const now = new Date();
+    const smtpConfigured = Boolean(getMailbuxSmtpConfig());
     res.json({
       status: 'ok',
       brand: 'TekBrandify®',
@@ -167,16 +214,35 @@ async function startServer() {
         countryCode: '+234',
         timeZone: 'Africa/Lagos (WAT / UTC+1)',
       },
-      emailProvider: getMailbuxSmtpConfig() ? 'mailbux-smtp' : 'netlify-forms',
-      smtpConfigured: Boolean(getMailbuxSmtpConfig()),
+      emailProvider: smtpConfigured ? 'mailbux-smtp' : 'netlify-forms',
+      smtpConfigured,
       mailbox: 'support@tekbrandify.com.ng',
-      inquiriesCount: inquiriesStore.length,
     });
   });
 
   // Project sprint inquiry endpoint (Mailbux SMTP + Netlify Forms compatible, zero Resend dependency)
   app.post('/api/inquiries', async (req, res) => {
-    const { name, email, phone, services, message } = req.body ?? {};
+    const rateCheck = inquiryRateLimiter.check(getClientIp(req));
+    if (!rateCheck.allowed) {
+      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
+      res.status(429).json({
+        ok: false,
+        error: 'Too many inquiries sent recently. Please wait a few minutes or message us on WhatsApp.',
+      });
+      return;
+    }
+
+    const body = req.body ?? {};
+    // Honeypot trap for automated spam bots
+    if (typeof body['bot-field'] === 'string' && body['bot-field'].trim().length > 0) {
+      res.status(201).json({
+        ok: true,
+        inquiry: { referenceId: generateInquiryRef() },
+      });
+      return;
+    }
+
+    const { name, email, phone, services, message } = body;
     const validation = validateInquiryPayload({ name, email, phone, services, message });
 
     if (!validation.valid) {
@@ -193,7 +259,7 @@ async function startServer() {
       phone: phone ? String(phone).trim() : undefined,
       services:
         Array.isArray(services) && services.length > 0
-          ? services.map(String)
+          ? services.map((s) => String(s).trim()).filter(Boolean)
           : ['Custom 48h Sprint'],
       message: String(message).trim(),
       createdAt: now.toISOString(),
@@ -203,14 +269,23 @@ async function startServer() {
     try {
       record.emailDelivery = await dispatchMailbuxSmtpEmails(record);
     } catch (err) {
+      console.error('[inquiries] Mailbux SMTP dispatch failed:', err instanceof Error ? err.message : err);
       record.emailDelivery = {
         provider: 'mailbux-smtp',
         sent: false,
-        error: err instanceof Error ? err.message : 'Mailbux SMTP dispatch error',
+        error: isProd
+          ? 'Your brief was recorded, though email relay is temporarily busy. Feel free to follow up on WhatsApp.'
+          : err instanceof Error
+            ? err.message
+            : 'Mailbux SMTP dispatch error',
       };
     }
 
     inquiriesStore.unshift(record);
+    if (inquiriesStore.length > MAX_STORED_INQUIRIES) {
+      inquiriesStore.length = MAX_STORED_INQUIRIES;
+    }
+
     res.status(201).json({
       ok: true,
       inquiry: record,
@@ -218,14 +293,16 @@ async function startServer() {
     });
   });
 
-  app.get('/api/inquiries', (_req, res) => {
-    res.json({
-      ok: true,
-      inquiries: inquiriesStore.slice(0, 25),
+  // Never expose submitted client inquiries publicly without authentication
+  app.all('/api/inquiries', (_req, res) => {
+    res.setHeader('Allow', 'POST');
+    res.status(405).json({
+      ok: false,
+      error: 'Method not allowed.',
     });
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -237,20 +314,41 @@ async function startServer() {
       express.static(distPath, {
         maxAge: '7d',
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('.html')) {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache');
+          } else if (normalized.includes('/assets/') || normalized.includes('/media/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (
+            normalized.endsWith('/robots.txt') ||
+            normalized.endsWith('/sitemap.xml') ||
+            normalized.endsWith('/site.webmanifest')
+          ) {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
           }
         },
       })
     );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`TekBrandify® server listening on http://0.0.0.0:${PORT}`);
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down TekBrandify® server cleanly...`);
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 5000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer();

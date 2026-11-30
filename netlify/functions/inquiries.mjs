@@ -29,17 +29,36 @@ function escapeHtml(raw = '') {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeHeaderValue(raw = '') {
+  return String(raw)
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function buildEmailPayload(inquiry, { fromEmail, toEmail, includeReplyTo = true } = {}) {
-  const from = (fromEmail || 'TekBrandify Studio <support@tekbrandify.com.ng>')
+  const from = sanitizeHeaderValue(fromEmail || 'TekBrandify Studio <support@tekbrandify.com.ng>')
     .replace(/®/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const to = Array.isArray(toEmail) ? toEmail : [toEmail || 'support@tekbrandify.com.ng'];
+  const to = (Array.isArray(toEmail) ? toEmail : [toEmail || 'support@tekbrandify.com.ng'])
+    .map((addr) => sanitizeHeaderValue(addr))
+    .filter(Boolean);
   const servicesLabel =
     Array.isArray(inquiry.services) && inquiry.services.length > 0
       ? inquiry.services.join(', ')
       : 'Custom 48h Sprint';
-  const subject = `[${inquiry.referenceId}] New 48h Rapid Sprint Brief - ${inquiry.name}`;
+  const subject = sanitizeHeaderValue(
+    `[${inquiry.referenceId}] New 48h Rapid Sprint Brief - ${inquiry.name}`
+  );
 
   const text = [
     `TekBrandify Studio — New 48h Rapid Sprint Inquiry`,
@@ -106,7 +125,7 @@ function buildEmailPayload(inquiry, { fromEmail, toEmail, includeReplyTo = true 
   return {
     from,
     to,
-    ...(includeReplyTo ? { replyTo: inquiry.email } : {}),
+    ...(includeReplyTo ? { replyTo: sanitizeHeaderValue(inquiry.email) } : {}),
     subject,
     text,
     html,
@@ -116,30 +135,76 @@ function buildEmailPayload(inquiry, { fromEmail, toEmail, includeReplyTo = true 
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return {
-      statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ok: true, inquiries: [] }),
+      statusCode: 405,
+      headers: { ...JSON_HEADERS, Allow: 'POST' },
+      body: JSON.stringify({ ok: false, error: 'Method not allowed.' }),
+    };
+  }
+
+  let body;
+  try {
+    body = JSON.parse(event.body || '{}');
+  } catch {
+    return {
+      statusCode: 400,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ ok: false, error: 'Invalid JSON request payload.' }),
     };
   }
 
   try {
-    const body = JSON.parse(event.body || '{}');
-    const name = (body.name || '').trim();
-    const email = (body.email || '').trim();
-    const phone = (body.phone || '').trim();
-    const message = (body.message || '').trim();
+    // Silent honeypot for automated spam bots
+    if (typeof body['bot-field'] === 'string' && body['bot-field'].trim().length > 0) {
+      return {
+        statusCode: 201,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ ok: true, inquiry: { referenceId: 'TEK-48H-OK' } }),
+      };
+    }
+
+    const rawName = typeof body.name === 'string' ? body.name : '';
+    const rawEmail = typeof body.email === 'string' ? body.email : '';
+    const rawPhone = typeof body.phone === 'string' ? body.phone : '';
+    const rawMessage = typeof body.message === 'string' ? body.message : '';
+
+    const name = rawName.trim();
+    const email = rawEmail.trim();
+    const phone = rawPhone.trim();
+    const message = rawMessage.trim();
     const services =
       Array.isArray(body.services) && body.services.length > 0
-        ? body.services.map(String)
+        ? body.services.slice(0, 10).map((s) => String(s).trim().slice(0, 80)).filter(Boolean)
         : ['Custom 48h Sprint'];
 
     if (!name || !email || !message) {
       return {
         statusCode: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
         body: JSON.stringify({
           ok: false,
           error: 'Please enter your name, email address, and project brief.',
+        }),
+      };
+    }
+
+    if (/[\r\n]/.test(rawName) || /[\r\n]/.test(rawEmail) || !EMAIL_REGEX.test(email)) {
+      return {
+        statusCode: 400,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: false,
+          error: 'Please enter a valid single-line name and email address.',
+        }),
+      };
+    }
+
+    if (name.length > 120 || email.length > 254 || phone.length > 40 || message.length > 4000) {
+      return {
+        statusCode: 400,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: false,
+          error: 'One or more fields exceed the maximum allowed length.',
         }),
       };
     }
@@ -186,6 +251,9 @@ export const handler = async (event) => {
             user: smtpUser,
             pass: smtpPass,
           },
+          connectionTimeout: 10_000,
+          greetingTimeout: 10_000,
+          socketTimeout: 15_000,
         });
 
         const payload = buildEmailPayload(record, {
@@ -207,9 +275,11 @@ export const handler = async (event) => {
         try {
           await transporter.sendMail({
             from: payload.from,
-            to: record.email,
+            to: sanitizeHeaderValue(record.email),
             replyTo: 'support@tekbrandify.com.ng',
-            subject: `We received your 48h Rapid Sprint Brief (${record.referenceId}) - TekBrandify Studio`,
+            subject: sanitizeHeaderValue(
+              `We received your 48h Rapid Sprint Brief (${record.referenceId}) - TekBrandify Studio`
+            ),
             text: [
               `Hi ${record.name},`,
               ``,
@@ -242,17 +312,18 @@ export const handler = async (event) => {
           note: `Delivered directly via Mailbux (${smtpHost}) to ${deliveredTo.join(', ')}.`,
         };
       } catch (smtpErr) {
+        console.error('[netlify/inquiries] Mailbux SMTP dispatch failed:', smtpErr instanceof Error ? smtpErr.message : smtpErr);
         emailDelivery = {
           provider: 'mailbux-smtp',
           sent: false,
-          error: smtpErr instanceof Error ? smtpErr.message : 'Mailbux SMTP error',
+          error: 'Your brief was recorded, though email relay is temporarily busy. Feel free to follow up on WhatsApp.',
         };
       }
     }
 
     return {
       statusCode: 201,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: true,
         inquiry: { ...record, emailDelivery },
@@ -260,12 +331,13 @@ export const handler = async (event) => {
       }),
     };
   } catch (err) {
+    console.error('[netlify/inquiries] Unexpected handler error:', err instanceof Error ? err.message : err);
     return {
       statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         ok: false,
-        error: err instanceof Error ? err.message : 'Server error',
+        error: 'Unable to process your project brief right now. Please try again or reach us on WhatsApp.',
       }),
     };
   }

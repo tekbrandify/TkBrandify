@@ -25,11 +25,14 @@
 html, body {
   color: #fff;
   background: #050505;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
-  width: 100vw;
-  overflow-x: hidden;
+  width: 100%;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .elenavoss-body {
@@ -140,46 +143,6 @@ body {
   .box:hover {
     height: 40px;
     top: -20px;
-  }
-  .services-section {
-    height: auto !important;
-  }
-  .services-sticky {
-    height: auto !important;
-    margin-top: 0 !important;
-    position: static !important;
-    overflow: visible !important;
-  }
-  .services-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding-top: 5vw;
-    width: auto !important;
-    display: grid !important;
-    transform: none !important;
-  }
-  .services-card {
-    min-height: 22vw;
-    flex-shrink: 1 !important;
-    width: auto !important;
-    height: auto !important;
-  }
-  @media (max-width: 767px) {
-    .services-row {
-      grid-template-columns: minmax(0, 1fr);
-      padding-top: 12vw;
-    }
-    .services-card {
-      min-height: 0;
-    }
-  }
-  @media (min-width: 768px) and (max-width: 1025px) {
-    .services-row {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding-top: 8vw;
-    }
-    .services-card {
-      min-height: 32vw;
-    }
   }
 }
 

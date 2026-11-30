@@ -1,363 +1,147 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { getGsap } from '../utils/gsapGlobal';
-import { FAQ_LIST } from '../data/tekbrandifyData';
+import React, { useId, useState } from 'react';
+import { FAQ_LIST, FaqCategory } from '../data/tekbrandifyData';
 import CopyWrapper from './CopyWrapper';
 
-interface FAQItemContextValue {
-  isOpen: boolean;
-  contentOuterRef: React.RefObject<HTMLDivElement | null>;
-  contentInnerRef: React.RefObject<HTMLDivElement | null>;
-  contentId: string;
-  buttonId: string;
-  titleClassName: string;
-  contentClassName: string;
-  iconClassName: string;
-  iconSize: number;
-  iconStrokeWidth: number;
-}
+const CATEGORIES: FaqCategory[] = ['All', '48h Sprint', 'ROAS & Strategy', 'AI & Engineering'];
 
-const FAQItemContext = createContext<FAQItemContextValue | null>(null);
+export default function FAQSection() {
+  const [selectedCategory, setSelectedCategory] = useState<FaqCategory>('All');
+  const [openQuestions, setOpenQuestions] = useState<string[]>([FAQ_LIST[0].question]);
+  const baseId = useId();
 
-function useFAQItem() {
-  const ctx = useContext(FAQItemContext);
-  if (!ctx) throw new Error('FAQTitle and FAQContent must be used inside FAQWrapper.');
-  return ctx;
-}
+  const filteredFaqs =
+    selectedCategory === 'All'
+      ? FAQ_LIST
+      : FAQ_LIST.filter((item) => item.category === selectedCategory);
 
-function FAQWrapper({
-  children,
-  className = '',
-  titleClassName = '',
-  contentClassName = '',
-  iconClassName = '',
-  iconSize = 18,
-  iconStrokeWidth = 2,
-  duration = 0.45,
-  defaultOpen = false,
-  controlledOpen,
-  onToggle,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  titleClassName?: string;
-  contentClassName?: string;
-  iconClassName?: string;
-  iconSize?: number;
-  iconStrokeWidth?: number;
-  duration?: number;
-  defaultOpen?: boolean;
-  controlledOpen?: boolean;
-  onToggle?: (next: boolean) => void;
-}) {
-  const isControlled = typeof controlledOpen === 'boolean';
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
-  const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+  const toggleQuestion = (question: string) => {
+    setOpenQuestions((prev) =>
+      prev.includes(question) ? prev.filter((q) => q !== question) : [...prev, question]
+    );
+  };
 
-  const contentOuterRef = useRef<HTMLDivElement>(null);
-  const contentInnerRef = useRef<HTMLDivElement>(null);
-  const lastHeightRef = useRef(0);
-  const reducedMotionRef = useRef(
-    typeof window !== 'undefined' &&
-      (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false)
-  );
-  const contentId = useId();
-  const buttonId = useId();
+  const allFilteredOpen =
+    filteredFaqs.length > 0 && filteredFaqs.every((item) => openQuestions.includes(item.question));
 
-  useEffect(() => {
-    const mql = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mql) return;
-    const onChange = (e: MediaQueryListEvent) => {
-      reducedMotionRef.current = e.matches;
-    };
-    reducedMotionRef.current = mql.matches;
-    mql.addEventListener?.('change', onChange);
-    return () => mql.removeEventListener?.('change', onChange);
-  }, []);
-
-  const toggle = () => {
-    if (isControlled) {
-      onToggle?.(!controlledOpen);
+  const toggleAll = () => {
+    if (allFilteredOpen) {
+      setOpenQuestions([]);
     } else {
-      setUncontrolledOpen((prev) => {
-        const next = !prev;
-        onToggle?.(next);
-        return next;
-      });
+      setOpenQuestions(filteredFaqs.map((item) => item.question));
     }
   };
 
-  useLayoutEffect(() => {
-    const gsap = getGsap();
-    if (!contentOuterRef.current || !contentInnerRef.current || !gsap) return;
-    const outer = contentOuterRef.current;
-    const inner = contentInnerRef.current;
-    gsap.killTweensOf([outer, inner]);
-    const dur = reducedMotionRef.current ? 0 : duration;
-
-    if (isOpen) {
-      gsap.set(outer, { overflow: 'hidden', height: 'auto' });
-      const targetHeight = outer.scrollHeight;
-      lastHeightRef.current = targetHeight;
-      gsap.set(outer, { height: 0 });
-      gsap.fromTo(
-        outer,
-        { height: 0 },
-        {
-          height: targetHeight,
-          duration: dur,
-          ease: 'power3.out',
-          onComplete: () => {
-            gsap.set(outer, { height: 'auto', overflow: 'visible' });
-          },
-        }
-      );
-    } else {
-      gsap.set(outer, { overflow: 'hidden' });
-      gsap.fromTo(
-        outer,
-        { height: lastHeightRef.current },
-        { height: 0, duration: dur, ease: 'power3.out' }
-      );
-    }
-  }, [isOpen, duration]);
-
-  return (
-    <FAQItemContext.Provider
-      value={{
-        isOpen,
-        contentOuterRef,
-        contentInnerRef,
-        contentId,
-        buttonId,
-        titleClassName,
-        contentClassName,
-        iconClassName,
-        iconSize,
-        iconStrokeWidth,
-      }}
-    >
-      <div
-        className={`cursor-pointer ${className}`}
-        role="button"
-        tabIndex={0}
-        aria-expanded={isOpen}
-        aria-controls={contentId}
-        id={buttonId}
-        onClick={(e) => {
-          if (!(e.target as HTMLElement).closest('a, button, input, textarea, select')) {
-            toggle();
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            toggle();
-          }
-        }}
-      >
-        {children}
-      </div>
-    </FAQItemContext.Provider>
-  );
-}
-
-function FAQTitle({
-  children,
-  className = '',
-  showIcon = true,
-  iconPosition = 'right',
-  iconMode = 'rotate',
-}: {
-  children: React.ReactNode;
-  className?: string;
-  showIcon?: boolean;
-  iconPosition?: 'left' | 'right';
-  iconMode?: 'rotate' | 'rotate-left-down';
-}) {
-  const { isOpen, titleClassName, iconClassName, iconSize, iconStrokeWidth } = useFAQItem();
-  const iconEl = showIcon ? (
-    <div className={`shrink-0 ${iconClassName}`}>
-      {iconMode === 'rotate-left-down' ? (
-        <ChevronRight
-          size={iconSize}
-          strokeWidth={iconStrokeWidth}
-          className={`transition-transform duration-300 ease-out motion-reduce:transition-none ${
-            isOpen ? 'rotate-90' : 'rotate-0'
-          }`}
-          aria-hidden="true"
-        />
-      ) : (
-        <ChevronDown
-          size={iconSize}
-          strokeWidth={iconStrokeWidth}
-          className={`transition-transform duration-300 ease-out motion-reduce:transition-none ${
-            isOpen ? 'rotate-180' : 'rotate-0'
-          }`}
-          aria-hidden="true"
-        />
-      )}
-    </div>
-  ) : null;
-
-  return (
-    <div className={`flex w-full items-center justify-between gap-6 ${titleClassName} ${className}`}>
-      {iconPosition === 'left' ? (
-        <>
-          {iconEl}
-          <div className="flex-1">{children}</div>
-        </>
-      ) : (
-        <>
-          <div className="flex-1">{children}</div>
-          {iconEl}
-        </>
-      )}
-    </div>
-  );
-}
-
-function FAQContent({
-  children,
-  className = '',
-  innerClassName = '',
-}: {
-  children: React.ReactNode;
-  className?: string;
-  innerClassName?: string;
-}) {
-  const { isOpen, contentOuterRef, contentInnerRef, contentId, buttonId, contentClassName } =
-    useFAQItem();
-  return (
-    <div
-      id={contentId}
-      ref={contentOuterRef}
-      role="region"
-      aria-labelledby={buttonId}
-      style={{ height: isOpen ? 'auto' : 0, overflow: isOpen ? 'visible' : 'hidden' }}
-      className={contentClassName}
-    >
-      <div ref={contentInnerRef} className={className}>
-        <div className={innerClassName}>{children}</div>
-      </div>
-    </div>
-  );
-}
-
-export default function FAQSection() {
-  const [openIndex, setOpenIndex] = useState(0);
-  const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const raf = window.requestAnimationFrame(() => setReducedMotion(mql.matches));
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mql.addEventListener('change', onChange);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      mql.removeEventListener('change', onChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    const gsap = getGsap();
-    if (!gsap) return;
-    const els = itemRefs.current.filter(Boolean);
-    if (reducedMotion) {
-      gsap.set(els, { opacity: 1, y: 0 });
-      return;
-    }
-    const tweens = els.map((el) =>
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 40 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 85%',
-            toggleActions: 'play none none none',
-          },
-        }
-      )
-    );
-    return () => {
-      tweens.forEach((t) => t.scrollTrigger?.kill());
-      tweens.forEach((t) => t.kill());
-    };
-  }, [reducedMotion]);
-
   return (
     <section
-      className="w-screen py-[6vw] px-[10vw] relative bg-[#070707] text-white max-[1025px]:px-[5vw]"
+      className="w-full overflow-x-clip py-[8vw] px-[4vw] relative bg-[#070707] text-white max-[1025px]:px-[5vw] max-md:py-16 border-t border-white/10"
       id="faq"
     >
-      <CopyWrapper stagger={0.015}>
-        <h2 className="text-[5.5vw] text-center mb-[6vw] max-[1025px]:text-[7vw] max-md:text-[9vw]">
-          Frequently Asked Questions
-        </h2>
-      </CopyWrapper>
+      <div className="max-w-[1040px] mx-auto">
+        <div className="text-center mb-10">
+          <p className="text-xs uppercase tracking-widest text-[#F16B0D] mb-2 font-medium">
+            Clarity Before Kickoff
+          </p>
+          <CopyWrapper stagger={0.015}>
+            <h2 className="text-[4.6vw] leading-[1.1] text-center max-[1025px]:text-[6.5vw] max-md:text-[9vw]">
+              Frequently Asked Questions
+            </h2>
+          </CopyWrapper>
+        </div>
 
-      <div className="w-full mx-auto">
-        {FAQ_LIST.map((item, idx) => {
-          const isOpen = openIndex === idx;
-          return (
-            <div
-              key={item.question}
-              ref={(el) => {
-                itemRefs.current[idx] = el;
-              }}
-              className="opacity-0"
-            >
-              <FAQWrapper
-                controlledOpen={isOpen}
-                onToggle={() => setOpenIndex((prev) => (prev === idx ? -1 : idx))}
-                className="border-b border-white/10 py-8 group max-md:py-5"
-                duration={0.5}
-              >
-                <FAQTitle showIcon={false}>
-                  <div className="flex items-center justify-between gap-6 w-full max-md:gap-4">
-                    <span className="text-[1.5vw] font-normal max-[1025px]:text-[2.6vw] max-md:text-[4.2vw]">
-                      {item.question}
-                    </span>
+        {/* Interactive Category Filter + Expand All Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div
+            role="group"
+            aria-label="Filter FAQs by topic"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  aria-pressed={active}
+                  className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-full text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[#F16B0D] border-[#F16B0D] text-white'
+                      : 'bg-[#121212] border-white/15 text-white/75 hover:border-white/40 hover:text-white'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
 
-                    <div className="relative shrink-0 size-14 rounded-full overflow-hidden flex items-center justify-center transition-colors duration-300 ease-out border border-white/20 max-[1025px]:size-11 max-md:size-9">
-                      <span className="absolute h-[2px] z-2 w-4 rounded-full bg-white max-md:w-3" />
+          <button
+            type="button"
+            onClick={toggleAll}
+            className="min-h-[40px] sm:min-h-0 px-1 text-xs text-white/65 hover:text-white underline underline-offset-4 cursor-pointer whitespace-nowrap"
+          >
+            {allFilteredOpen ? 'Collapse All' : 'Expand All'}
+          </button>
+        </div>
+
+        {/* Accessible Accordion List (native <button> trigger + sibling role="region") */}
+        <div className="border-t border-white/12">
+          {filteredFaqs.map((item, idx) => {
+            const isOpen = openQuestions.includes(item.question);
+            const triggerId = `${baseId}-btn-${idx}`;
+            const panelId = `${baseId}-panel-${idx}`;
+
+            return (
+              <div key={item.question} className="border-b border-white/12">
+                <h3>
+                  <button
+                    id={triggerId}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => toggleQuestion(item.question)}
+                    className="w-full py-6 max-md:py-5 flex items-center justify-between gap-6 text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F16B0D] rounded-lg"
+                  >
+                    <div className="space-y-1">
+                      <span className="block text-xs text-[#F16B0D]/90 font-medium">
+                        {item.category}
+                      </span>
+                      <span className="block text-xl max-md:text-base font-normal text-white group-hover:text-white/95">
+                        {item.question}
+                      </span>
+                    </div>
+
+                    <div className="relative shrink-0 size-11 max-md:size-9 rounded-full overflow-hidden flex items-center justify-center border border-white/20">
+                      <span className="absolute h-[2px] z-2 w-3.5 rounded-full bg-white" />
                       <span
-                        className={`absolute h-[2px] z-2 w-4 rounded-full bg-white transition-transform duration-300 ease-out max-md:w-3 ${
+                        className={`absolute h-[2px] z-2 w-3.5 rounded-full bg-white transition-transform duration-300 ease-out ${
                           isOpen ? 'rotate-0' : 'rotate-90'
                         }`}
                       />
                       <div
-                        className={`absolute inset-0 w-full h-full bg-linear-to-r from-[#F16B0D] to-[#E61416] group-hover:scale-100 scale-0 ease-in-out origin-center rounded-full duration-300 ${
-                          isOpen ? 'scale-100' : 'scale-0'
+                        className={`absolute inset-0 w-full h-full bg-linear-to-r from-[#F16B0D] to-[#E61416] transition-transform duration-300 ease-out origin-center rounded-full ${
+                          isOpen ? 'scale-100' : 'scale-0 group-hover:scale-100'
                         }`}
                       />
                     </div>
-                  </div>
-                </FAQTitle>
+                  </button>
+                </h3>
 
-                <FAQContent className="pt-4 pr-[3vw] w-[80%] max-[1025px]:w-full max-[1025px]:pr-0 max-md:w-full max-md:pr-0">
-                  <p className="text-[1.25vw] leading-[1.6] text-white/80 max-[1025px]:text-[2.2vw] max-md:text-[3.8vw]">
+                <div
+                  id={panelId}
+                  role="region"
+                  aria-labelledby={triggerId}
+                  hidden={!isOpen}
+                  className="pb-6 pr-12 max-md:pr-0"
+                >
+                  <p className="text-base max-md:text-sm leading-relaxed text-white/75 max-w-3xl">
                     {item.answer}
                   </p>
-                </FAQContent>
-              </FAQWrapper>
-            </div>
-          );
-        })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

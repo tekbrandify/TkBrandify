@@ -33,10 +33,16 @@ export const handler = async () => {
   const p = getLagosTimeParts(now);
   const lagosTime = `Lagos, NG (6°27'N, 3°21'E) — ${p.hours12}:${p.minutes}:${p.seconds} ${p.ampm} (${p.hours24}:${p.minutes}:${p.seconds} WAT • UTC+1)`;
   const lagosDateTime = `${p.weekday}, ${p.day} ${p.month} ${p.year} • ${p.hours12}:${p.minutes}:${p.seconds} ${p.ampm} WAT (${p.hours24}:${p.minutes} UTC+1 • Lagos, Nigeria +234)`;
+  const smtpPass = (process.env.SMTP_PASS || '').trim();
+  const smtpConfigured = Boolean(smtpPass && smtpPass !== 'YOUR_MAILBUX_PASSWORD');
 
   return {
     statusCode: 200,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
     body: JSON.stringify({
       status: 'ok',
       brand: 'TekBrandify®',
@@ -55,8 +61,9 @@ export const handler = async () => {
         countryCode: '+234',
         timeZone: 'Africa/Lagos (WAT / UTC+1)',
       },
-      emailProvider: 'resend',
-      resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 'MY_RESEND_API_KEY'),
+      emailProvider: smtpConfigured ? 'mailbux-smtp' : 'netlify-forms',
+      smtpConfigured,
+      mailbox: 'support@tekbrandify.com.ng',
     }),
   };
 };

@@ -184,21 +184,25 @@ export const AWARDS_LIST = [
     title: 'Site of the Day — Aurelia Botanicals',
     meta: '2026 - AWWWARDS • 48H RAPID SPRINT',
     imgSrc: '/media/portfolio-img-1.006uvpvyjl7kz.webp',
+    projectId: 'aurelia-botanicals',
   },
   {
     title: 'Best AI Product Experience — Nexus AI',
     meta: '2026 - FWA OF THE DAY • 85+ SHIPPED',
     imgSrc: '/media/portfolio-img-2.2ys49j7gkfz7j.webp',
+    projectId: 'nexus-ai',
   },
   {
     title: 'Fintech Platform Excellence — Kora Pay',
     meta: '2026 - WEBBY OFFICIAL SELECTION • 4.4X ROAS',
     imgSrc: '/media/portfolio-img-3.04bada5ydkt1h.webp',
+    projectId: 'kora-pay',
   },
   {
     title: 'Agency Partner Leadership — TekBrandify®',
     meta: '2026 - AFRICAN DIGITAL SUMMIT • 98% RETENTION',
     imgSrc: '/media/portfolio-img-4.0wnkqlz-f5rcj.webp',
+    projectId: 'veloce-mobility',
   },
 ];
 
@@ -209,6 +213,8 @@ export const TESTIMONIALS_LIST = [
     name: 'Amara Nwosu',
     role: 'CMO, Aurelia Botanicals',
     image: '/media/testimonial-1.1n9zd7_gpp9li.webp',
+    metric: '4.8x Blended ROAS',
+    projectId: 'aurelia-botanicals',
   },
   {
     quote:
@@ -216,6 +222,8 @@ export const TESTIMONIALS_LIST = [
     name: 'Marcus Reed',
     role: 'Founder & CEO, Nexus AI',
     image: '/media/testimonial-5.1p4twu_lvqrj9.webp',
+    metric: '3.1x Enterprise Demos',
+    projectId: 'nexus-ai',
   },
   {
     quote:
@@ -223,6 +231,8 @@ export const TESTIMONIALS_LIST = [
     name: 'Tunde Bakare',
     role: 'VP Growth, Kora Pay',
     image: '/media/testimonial-2.2mihuvuv56utd.webp',
+    metric: '$1.8B+ Annualized Vol.',
+    projectId: 'kora-pay',
   },
   {
     quote:
@@ -230,6 +240,8 @@ export const TESTIMONIALS_LIST = [
     name: 'Daniel Ortiz',
     role: 'Head of Product, Veloce Mobility',
     image: '/media/testimonial-3.25i3vd2ma4kps.webp',
+    metric: '14,200+ Pre-Orders',
+    projectId: 'veloce-mobility',
   },
   {
     quote:
@@ -237,33 +249,53 @@ export const TESTIMONIALS_LIST = [
     name: 'Hannah Kim',
     role: 'Managing Partner, Volterra Ventures',
     image: '/media/testimonial-4.0mqg9hibqoxgk.webp',
+    metric: '3.6x Qualified Pipeline',
+    projectId: 'nexus-ai',
   },
 ];
 
-export const FAQ_LIST = [
+export type FaqCategory = 'All' | '48h Sprint' | 'ROAS & Strategy' | 'AI & Engineering';
+
+export const FAQ_LIST: Array<{
+  question: string;
+  answer: string;
+  category: Exclude<FaqCategory, 'All'>;
+}> = [
   {
     question: 'Who is behind TekBrandify® and what projects do you take on?',
     answer:
       'TekBrandify® is a premier creative and technical brand engineering studio headquartered in Lagos, Nigeria, founded and led by Michael Okpala (Founder & Creative/Technical Director). With 85+ shipped products and a 98% client retention rate, we partner with ambitious founders and global enterprises across Brand Identity, Web Development, UI/UX Design, Brand Strategy & Marketing, and AI Integration & Automation.',
+    category: 'ROAS & Strategy',
   },
   {
     question: 'How does your signature 48h Rapid Sprint delivery work?',
     answer:
       'Our 48h Rapid Sprint compresses weeks of agency overhead into a hyper-focused 48-hour execution window for high-impact brand launches, landing flagships, and interactive prototypes. For comprehensive multi-page ecosystems, custom headless builds, and full AI automation pipelines, engagements typically span 2 to 4 weeks with daily milestone deployments.',
+    category: '48h Sprint',
   },
   {
     question: 'How do you achieve a 4.4x Blended ROAS across client engagements?',
     answer:
       'We refuse to separate visual aesthetics from revenue architecture. Every TekBrandify® build pairs editorial typography and choreographed GSAP motion with sub-second load performance, conversion-engineered UX flows, and automated AI lead capture—driving a verified 4.4x blended ROAS across our partner portfolio.',
+    category: 'ROAS & Strategy',
   },
   {
     question: 'Can you integrate AI workflows and automation into our existing stack?',
     answer:
       'Yes. Beyond brand identity and custom React/Next.js or Webflow engineering, we architect custom LLM agents, automated WhatsApp & CRM qualification pipelines, and internal operational automations that plug directly into your existing product and marketing infrastructure.',
+    category: 'AI & Engineering',
   },
   {
     question: 'How do we kick off a project or book a sprint with Michael Okpala?',
     answer:
-      'Select your required service pillars in the inquiry form below or click the instant WhatsApp chat button (+234 806 782 0332) to connect directly with Michael Okpala and lock in your sprint window.',
+      'Configure your scope in the interactive Five Pillar Scope Explorer above, select your required service pillars in the inquiry form below, or click the instant WhatsApp chat button (+234 806 782 0332) to connect directly with Michael Okpala and lock in your sprint window.',
+    category: '48h Sprint',
+  },
+  {
+    question: 'Do you work with international teams outside Lagos and accept USD or NGN?',
+    answer:
+      'Yes. While TekBrandify® is engineered in Lagos, Nigeria (WAT / UTC+1), over 65% of our partner roster spans London, New York, Toronto, Dubai, and Nairobi. We invoice seamlessly in USD, GBP, EUR, or Naira (NGN) with milestone-based contracts.',
+    category: 'AI & Engineering',
   },
 ];
+

@@ -142,17 +142,118 @@ export interface InquiryValidationResult {
 }
 
 /**
+ * Strips carriage returns, newlines, and ASCII control characters from values used in email headers.
+ */
+export function sanitizeHeaderValue(raw: string): string {
+  return String(raw || '')
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export const INQUIRY_FIELD_LIMITS = {
+  nameMax: 120,
+  emailMax: 254,
+  phoneMax: 40,
+  messageMax: 4000,
+  servicesMaxItems: 10,
+  serviceItemMax: 80,
+} as const;
+
+export interface RateLimitCheck {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
+/**
+ * Pure sliding-window rate limiter with bounded key capacity for API abuse protection.
+ */
+export function createRateLimiter(options: {
+  maxRequests: number;
+  windowMs: number;
+  maxKeys?: number;
+}) {
+  const { maxRequests, windowMs, maxKeys = 500 } = options;
+  const buckets = new Map<string, number[]>();
+
+  return {
+    check(key: string, nowMs: number = Date.now()): RateLimitCheck {
+      const normalizedKey = String(key || 'unknown').slice(0, 128);
+      const cutoff = nowMs - windowMs;
+
+      if (!buckets.has(normalizedKey) && buckets.size >= maxKeys) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey !== undefined) {
+          buckets.delete(oldestKey);
+        }
+      }
+
+      const existing = (buckets.get(normalizedKey) || []).filter((ts) => ts > cutoff);
+      if (existing.length >= maxRequests) {
+        const oldestActive = existing[0] ?? nowMs;
+        const retryAfterMs = Math.max(1000, oldestActive + windowMs - nowMs);
+        buckets.set(normalizedKey, existing);
+        return {
+          allowed: false,
+          remaining: 0,
+          retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
+        };
+      }
+
+      existing.push(nowMs);
+      buckets.set(normalizedKey, existing);
+      return {
+        allowed: true,
+        remaining: Math.max(0, maxRequests - existing.length),
+        retryAfterSeconds: 0,
+      };
+    },
+    clear() {
+      buckets.clear();
+    },
+  };
+}
+
+/**
  * Pure validator for project brief inquiries.
  */
 export function validateInquiryPayload(payload: Partial<InquiryPayload>): InquiryValidationResult {
-  const name = payload.name?.trim() || '';
-  const email = payload.email?.trim() || '';
-  const message = payload.message?.trim() || '';
+  const rawName = typeof payload.name === 'string' ? payload.name : '';
+  const rawEmail = typeof payload.email === 'string' ? payload.email : '';
+  const rawPhone = typeof payload.phone === 'string' ? payload.phone : '';
+  const rawMessage = typeof payload.message === 'string' ? payload.message : '';
+
+  const name = rawName.trim();
+  const email = rawEmail.trim();
+  const phone = rawPhone.trim();
+  const message = rawMessage.trim();
 
   if (!name || !email || !message) {
     return {
       valid: false,
       error: 'Please enter your name, email address, and project brief.',
+    };
+  }
+
+  if (/[\r\n]/.test(rawName) || /[\r\n]/.test(rawEmail)) {
+    return {
+      valid: false,
+      error: 'Please enter a valid single-line name and email address.',
+    };
+  }
+
+  if (name.length > INQUIRY_FIELD_LIMITS.nameMax) {
+    return {
+      valid: false,
+      error: `Name must be ${INQUIRY_FIELD_LIMITS.nameMax} characters or fewer.`,
+    };
+  }
+
+  if (email.length > INQUIRY_FIELD_LIMITS.emailMax) {
+    return {
+      valid: false,
+      error: 'Please enter a valid email address.',
     };
   }
 
@@ -162,6 +263,38 @@ export function validateInquiryPayload(payload: Partial<InquiryPayload>): Inquir
       valid: false,
       error: 'Please enter a valid email address.',
     };
+  }
+
+  if (phone.length > INQUIRY_FIELD_LIMITS.phoneMax) {
+    return {
+      valid: false,
+      error: `Phone number must be ${INQUIRY_FIELD_LIMITS.phoneMax} characters or fewer.`,
+    };
+  }
+
+  if (message.length > INQUIRY_FIELD_LIMITS.messageMax) {
+    return {
+      valid: false,
+      error: `Project brief must be ${INQUIRY_FIELD_LIMITS.messageMax} characters or fewer.`,
+    };
+  }
+
+  if (Array.isArray(payload.services)) {
+    if (payload.services.length > INQUIRY_FIELD_LIMITS.servicesMaxItems) {
+      return {
+        valid: false,
+        error: `Please select up to ${INQUIRY_FIELD_LIMITS.servicesMaxItems} service pillars.`,
+      };
+    }
+    const invalidService = payload.services.some(
+      (s) => typeof s !== 'string' || s.trim().length > INQUIRY_FIELD_LIMITS.serviceItemMax
+    );
+    if (invalidService) {
+      return {
+        valid: false,
+        error: 'One or more selected service pillars are invalid.',
+      };
+    }
   }
 
   return { valid: true };
@@ -197,10 +330,10 @@ function escapeHtml(raw: string): string {
 }
 
 /**
- * Sanitizes the From header so non-ASCII symbols like ® don't trigger spam filters.
+ * Sanitizes the From header so non-ASCII symbols like ® or control chars don't trigger spam filters or header injection.
  */
 export function sanitizeFromHeader(rawFrom?: string): string {
-  const trimmed = rawFrom?.trim();
+  const trimmed = sanitizeHeaderValue(rawFrom || '');
   if (!trimmed) {
     return 'TekBrandify Studio <support@tekbrandify.com.ng>';
   }
@@ -241,11 +374,11 @@ export function buildResendInquiryEmailPayload(
   const from = sanitizeFromHeader(options?.fromEmail);
   const rawTo = options?.toEmail;
   const toList = Array.isArray(rawTo)
-    ? rawTo.map((e) => e.trim()).filter(Boolean)
+    ? rawTo.map((e) => sanitizeHeaderValue(e)).filter(Boolean)
     : rawTo?.trim()
       ? rawTo
           .split(',')
-          .map((e) => e.trim())
+          .map((e) => sanitizeHeaderValue(e))
           .filter(Boolean)
       : ['support@tekbrandify.com.ng'];
 
@@ -253,7 +386,9 @@ export function buildResendInquiryEmailPayload(
     inquiry.services && inquiry.services.length > 0
       ? inquiry.services.join(', ')
       : 'Custom 48h Sprint';
-  const subject = `[${inquiry.referenceId}] New 48h Rapid Sprint Brief - ${inquiry.name}`;
+  const subject = sanitizeHeaderValue(
+    `[${inquiry.referenceId}] New 48h Rapid Sprint Brief - ${inquiry.name}`
+  );
 
   const parsedDate = inquiry.createdAt ? new Date(inquiry.createdAt) : new Date();
   const formattedLagosTime =
@@ -333,11 +468,46 @@ export function buildResendInquiryEmailPayload(
   };
 
   if (options?.includeReplyTo !== false) {
-    payload.replyTo = inquiry.email;
+    payload.replyTo = sanitizeHeaderValue(inquiry.email);
   }
 
   return payload;
 }
 
+const BANNED_FILLER_PHRASES = [
+  'revolutionize',
+  'supercharge',
+  'cutting edge',
+  'effortless',
+  'transform your workflow',
+  'take it to the next level',
+  'harness the power',
+  'world class',
+];
 
+export interface CopyAuditIssue {
+  text: string;
+  reason: string;
+}
 
+/**
+ * Pure validator enforcing landing-page-design copy rules:
+ * no hyphens in UI prose/labels and no banned filler buzzwords.
+ */
+export function auditCopyCompliance(texts: string[]): CopyAuditIssue[] {
+  const issues: CopyAuditIssue[] = [];
+  for (const raw of texts) {
+    const text = String(raw || '').trim();
+    if (!text) continue;
+    if (text.includes('-')) {
+      issues.push({ text, reason: 'Contains hyphen character (-)' });
+    }
+    const lower = text.toLowerCase();
+    for (const banned of BANNED_FILLER_PHRASES) {
+      if (lower.includes(banned)) {
+        issues.push({ text, reason: `Contains banned filler phrase: "${banned}"` });
+      }
+    }
+  }
+  return issues;
+}

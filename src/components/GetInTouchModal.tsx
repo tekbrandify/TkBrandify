@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CaseStudyProject, SERVICE_PILLARS } from '../data/tekbrandifyData';
+import { CaseStudyProject, SERVICE_PILLARS, SHOWCASE_PROJECTS } from '../data/tekbrandifyData';
 import {
   buildWhatsAppUrl,
   encodeNetlifyFormPayload,
@@ -9,9 +9,16 @@ import {
 } from '../utils/copySplitter';
 import { useLenis } from './LenisProvider';
 
+export interface ModalPrefillOptions {
+  services?: string[];
+  presetBrief?: string;
+  prefillMessage?: string;
+}
+
 interface ModalContextValue {
-  openModal: (defaultService?: string) => void;
+  openModal: (defaultService?: string | ModalPrefillOptions) => void;
   openCaseStudy: (project: CaseStudyProject) => void;
+  openCaseStudyById: (projectId: string) => void;
 }
 
 const ModalContext = createContext<ModalContextValue | null>(null);
@@ -22,11 +29,11 @@ function CloseCircleButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Close"
-      className="relative shrink-0 size-14 rounded-full overflow-hidden flex items-center justify-center cursor-pointer max-[1025px]:size-11 max-md:size-9 group"
+      className="relative shrink-0 size-14 rounded-full overflow-hidden flex items-center justify-center cursor-pointer max-[1025px]:size-11 max-md:size-11 group"
     >
       <div className="absolute inset-0 w-full h-full bg-linear-to-r from-[#F16B0D] to-[#E61416]" />
-      <span className="absolute h-0.5 z-2 w-4 rounded-full bg-white rotate-45 max-md:w-3 group-hover:rotate-225 duration-500 ease-in-out" />
-      <span className="absolute h-0.5 z-2 w-4 rounded-full bg-white -rotate-45 max-md:w-3 group-hover:rotate-135 duration-500 ease-in-out" />
+      <span className="absolute h-0.5 z-2 w-4 rounded-full bg-white rotate-45 max-md:w-3.5 group-hover:rotate-225 duration-500 ease-in-out" />
+      <span className="absolute h-0.5 z-2 w-4 rounded-full bg-white -rotate-45 max-md:w-3.5 group-hover:rotate-135 duration-500 ease-in-out" />
     </button>
   );
 }
@@ -54,11 +61,19 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const openModal = useCallback((defaultService?: string) => {
-    if (defaultService) {
+  const openModal = useCallback((defaultService?: string | ModalPrefillOptions) => {
+    if (typeof defaultService === 'string' && defaultService) {
       setSelectedServices((prev) =>
         prev.includes(defaultService) ? prev : [...prev, defaultService]
       );
+    } else if (defaultService && typeof defaultService === 'object') {
+      if (defaultService.services && defaultService.services.length > 0) {
+        setSelectedServices(defaultService.services);
+      }
+      const briefText = defaultService.presetBrief ?? defaultService.prefillMessage;
+      if (typeof briefText === 'string' && briefText.trim()) {
+        setMessage(briefText.trim());
+      }
     }
     setSubmitted(false);
     setDeliveryStatus(null);
@@ -72,6 +87,13 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
 
   const openCaseStudy = useCallback((project: CaseStudyProject) => {
     setActiveProject(project);
+  }, []);
+
+  const openCaseStudyById = useCallback((projectId: string) => {
+    const found = SHOWCASE_PROJECTS.find((p) => p.id === projectId);
+    if (found) {
+      setActiveProject(found);
+    }
   }, []);
 
   const closeCaseStudy = useCallback(() => {
@@ -160,6 +182,15 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
           message: message.trim(),
         }),
       });
+      if (response.status === 400 || response.status === 429) {
+        const errData = await response.json().catch(() => null);
+        setErrorMsg(
+          errData?.error ||
+            'Please verify your details or wait a moment before sending another brief.'
+        );
+        setSubmitting(false);
+        return;
+      }
       if (response.ok) {
         const data = await response.json();
         if (data?.inquiry?.referenceId) {
@@ -200,8 +231,8 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
   };
 
   const value = useMemo(
-    () => ({ openModal, openCaseStudy }),
-    [openModal, openCaseStudy]
+    () => ({ openModal, openCaseStudy, openCaseStudyById }),
+    [openModal, openCaseStudy, openCaseStudyById]
   );
 
   const whatsappHref = buildWhatsAppUrl({
@@ -348,17 +379,21 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                         type="text"
                         placeholder="Your Name*"
                         aria-label="Your Name"
+                        maxLength={120}
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="w-full px-5 py-3.5 rounded-full bg-white/15 border border-white/15 text-white text-sm focus:outline-none focus:border-[#F16B0D]"
+                        className="w-full min-h-[48px] px-5 py-3.5 rounded-full bg-white/15 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
                       />
                       <input
                         type="email"
                         placeholder="Email Address*"
                         aria-label="Email Address"
+                        maxLength={254}
+                        autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full px-5 py-3.5 rounded-full bg-white/15 border border-white/15 text-white text-sm focus:outline-none focus:border-[#F16B0D]"
+                        className="w-full min-h-[48px] px-5 py-3.5 rounded-full bg-white/15 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
                       />
                     </div>
 
@@ -366,18 +401,21 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                       type="tel"
                       placeholder="Phone / WhatsApp Number"
                       aria-label="Phone Number"
+                      maxLength={40}
+                      autoComplete="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="w-full px-5 py-3.5 rounded-full bg-white/15 border border-white/15 text-white text-sm focus:outline-none focus:border-[#F16B0D]"
+                      className="w-full min-h-[48px] px-5 py-3.5 rounded-full bg-white/15 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
                     />
 
                     <textarea
                       rows={3}
                       placeholder="Your Project Brief, Goals & Timeline*"
                       aria-label="Your Message"
+                      maxLength={4000}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      className="w-full px-5 py-3.5 rounded-3xl bg-white/15 border border-white/15 text-white text-sm focus:outline-none focus:border-[#F16B0D]"
+                      className="w-full px-5 py-3.5 rounded-3xl bg-white/15 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
                     />
 
                     {errorMsg && (
@@ -386,11 +424,11 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="px-7 py-3.5 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer hover:opacity-95 transition-opacity disabled:opacity-60"
+                        className="min-h-[48px] px-7 py-3.5 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer hover:opacity-95 transition-opacity disabled:opacity-60 text-center"
                       >
                         {submitting ? 'Dispatching Brief...' : 'Send Project Brief'}
                       </button>
@@ -398,7 +436,7 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                         href={whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-6 py-3.5 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 text-white text-sm font-normal transition-colors"
+                        className="min-h-[48px] px-6 py-3.5 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 text-white text-sm font-normal transition-colors inline-flex items-center justify-center text-center"
                       >
                         Instant WhatsApp Chat
                       </a>
@@ -448,7 +486,7 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                 </h2>
                 <p className="text-sm text-white/65">{activeProject.client}</p>
 
-                <div className="grid grid-cols-3 gap-3 py-3 border-y border-white/10 tabular-nums">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 py-3 border-y border-white/10 tabular-nums">
                   <div>
                     <p className="text-xs text-white/50">Sprint Velocity</p>
                     <p className="text-sm font-medium text-white mt-0.5">
@@ -495,7 +533,7 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                   </ul>
                 </div>
 
-                <div className="flex flex-wrap gap-3 pt-2">
+                <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -503,7 +541,7 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                       closeCaseStudy();
                       openModal(tag);
                     }}
-                    className="px-6 py-3 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer"
+                    className="min-h-[48px] px-6 py-3 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer text-center"
                   >
                     Book Similar 48h Sprint
                   </button>
@@ -513,7 +551,7 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-5 py-3 rounded-full border border-white/20 text-white text-sm hover:bg-white/10 transition-colors"
+                    className="min-h-[48px] px-5 py-3 rounded-full border border-white/20 text-white text-sm hover:bg-white/10 transition-colors inline-flex items-center justify-center text-center"
                   >
                     Ask Michael on WhatsApp
                   </a>

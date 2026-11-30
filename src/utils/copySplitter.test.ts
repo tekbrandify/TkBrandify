@@ -8,6 +8,8 @@ import {
   generateInquiryRef,
   buildResendInquiryEmailPayload,
   encodeNetlifyFormPayload,
+  sanitizeHeaderValue,
+  createRateLimiter,
 } from './copySplitter';
 
 test('tokenizeCopyText preserves <br> tags and splits words and spaces accurately', () => {
@@ -55,10 +57,34 @@ test('buildWhatsAppUrl encodes selected service pills and inquiry details for +2
   assert.ok(decoded.includes('Need a 48h rapid sprint launch.'));
 });
 
-test('validateInquiryPayload rejects missing fields or invalid email and accepts valid brief', () => {
+test('validateInquiryPayload rejects missing fields, invalid email, CRLF injection, or oversized payloads', () => {
   assert.equal(validateInquiryPayload({ name: '', email: 'a@b.co', message: 'Hi' }).valid, false);
   assert.equal(
     validateInquiryPayload({ name: 'Tunde', email: 'not-an-email', message: 'Launch sprint' }).valid,
+    false
+  );
+  assert.equal(
+    validateInquiryPayload({
+      name: 'Tunde\r\nBcc: attacker@example.com',
+      email: 'tunde@veloce.africa',
+      message: 'Launch sprint',
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateInquiryPayload({
+      name: 'A'.repeat(121),
+      email: 'tunde@veloce.africa',
+      message: 'Launch sprint',
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateInquiryPayload({
+      name: 'Tunde Bakare',
+      email: 'tunde@veloce.africa',
+      message: 'X'.repeat(4001),
+    }).valid,
     false
   );
   assert.equal(
@@ -77,11 +103,11 @@ test('generateInquiryRef returns a formatted TEK-48H sprint code', () => {
   assert.match(ref, /^TEK-48H-[A-Z0-9]{4,}$/);
 });
 
-test('buildResendInquiryEmailPayload formats 48h Rapid Sprint inquiry email and sanitizes From header', () => {
+test('buildResendInquiryEmailPayload formats 48h Rapid Sprint inquiry email and neutralizes header newlines', () => {
   const payload = buildResendInquiryEmailPayload(
     {
       referenceId: 'TEK-48H-ABCD',
-      name: 'Chidi <Founder>',
+      name: 'Chidi <Founder>\r\nBcc: spoof@evil.test',
       email: 'chidi@nexus.ai',
       phone: '+2348067820332',
       services: ['Brand Identity', 'AI Integration & Automation'],
@@ -97,11 +123,35 @@ test('buildResendInquiryEmailPayload formats 48h Rapid Sprint inquiry email and 
   assert.equal(payload.from, 'TekBrandify <support@tekbrandify.com.ng>');
   assert.deepEqual(payload.to, ['support@tekbrandify.com.ng']);
   assert.equal(payload.replyTo, 'chidi@nexus.ai');
-  assert.equal(payload.subject, '[TEK-48H-ABCD] New 48h Rapid Sprint Brief - Chidi <Founder>');
+  assert.equal(payload.subject.includes('\r'), false);
+  assert.equal(payload.subject.includes('\n'), false);
   assert.ok(payload.html.includes('Chidi &lt;Founder&gt;'));
   assert.ok(payload.html.includes('48h Rapid Sprint Brief'));
   assert.ok(payload.text.includes('Need a 48h Rapid Sprint before Monday.'));
   assert.ok(payload.text.includes('03:00:00 PM WAT'));
+});
+
+test('sanitizeHeaderValue strips CRLF and control characters cleanly', () => {
+  assert.equal(sanitizeHeaderValue('Hello\r\nWorld\t\x00Test'), 'Hello World Test');
+});
+
+test('createRateLimiter enforces sliding window limit and recovers after window expiry', () => {
+  const limiter = createRateLimiter({ maxRequests: 2, windowMs: 10_000, maxKeys: 10 });
+  const t0 = 1_000_000;
+
+  assert.equal(limiter.check('1.2.3.4', t0).allowed, true);
+  assert.equal(limiter.check('1.2.3.4', t0 + 1000).allowed, true);
+
+  const blocked = limiter.check('1.2.3.4', t0 + 2000);
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.remaining, 0);
+  assert.ok(blocked.retryAfterSeconds >= 8);
+
+  // Different IP is unaffected
+  assert.equal(limiter.check('5.6.7.8', t0 + 2000).allowed, true);
+
+  // Original IP allowed again after window expires
+  assert.equal(limiter.check('1.2.3.4', t0 + 10_500).allowed, true);
 });
 
 test('encodeNetlifyFormPayload serializes form-name and inquiry fields for Netlify Forms', () => {
@@ -113,4 +163,3 @@ test('encodeNetlifyFormPayload serializes form-name and inquiry fields for Netli
   assert.ok(encoded.includes('form-name=tekbrandify-sprint-inquiry'));
   assert.ok(encoded.includes('email=support%40tekbrandify.com.ng'));
 });
-

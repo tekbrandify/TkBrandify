@@ -1,225 +1,221 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import { getGsap, getScrollTrigger } from '../utils/gsapGlobal';
+import React, { useEffect, useRef } from 'react';
+import { ArrowUpRight, SlidersHorizontal } from '@phosphor-icons/react';
+import { SCOPE_PILLARS, formatNaira } from '../utils/scopeCalculator';
 import { usePrefersReducedMotion } from '../utils/usePrefersReducedMotion';
-import { SERVICE_PILLARS } from '../data/tekbrandifyData';
-import CopyWrapper from './CopyWrapper';
 import { useGetInTouchModal } from './GetInTouchModal';
 
-export default function ServicesSection() {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const maskRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const arrowCircleRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const revealValuesRef = useRef(
-    SERVICE_PILLARS.map((_, idx) => ({ value: idx === 0 ? 100 : -40 }))
-  );
+interface ServicesSectionProps {
+  onSelectPillarForScope?: (pillarId: string) => void;
+}
+
+export default function ServicesSection({ onSelectPillarForScope }: ServicesSectionProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const cardRefs = useRef<Array<HTMLElement | null>>([]);
   const reducedMotion = usePrefersReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(0);
   const { openModal } = useGetInTouchModal();
 
   useEffect(() => {
-    const ScrollTrigger = getScrollTrigger();
-    const raf = window.requestAnimationFrame(() => ScrollTrigger?.refresh());
-    return () => window.cancelAnimationFrame(raf);
+    if (reducedMotion) return;
+    const cards = cardRefs.current.filter((el): el is HTMLElement => Boolean(el));
+    if (cards.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.setAttribute('data-visible', 'true');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
   }, [reducedMotion]);
 
-  useEffect(() => {
-    const gsap = getGsap();
-    if (!gsap || !rowRef.current) return;
-
-    if (reducedMotion) {
-      gsap.set(rowRef.current, { clearProps: 'transform' });
-      return;
+  const handleConfigureClick = (pillarId: string) => {
+    if (onSelectPillarForScope) {
+      onSelectPillarForScope(pillarId);
     }
-
-    let tween: any;
-    if (globalThis.innerWidth > 1025) {
-      tween = gsap.fromTo(
-        rowRef.current,
-        { xPercent: 70 },
-        {
-          xPercent: -33,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#services',
-            start: 'top 20%',
-            end: 'bottom bottom',
-            scrub: true,
-          },
-        }
-      );
-    } else if (globalThis.innerWidth < 1025 && globalThis.innerWidth > 541) {
-      tween = gsap.fromTo(
-        rowRef.current,
-        { xPercent: 50 },
-        {
-          xPercent: -65,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#services',
-            start: 'top 20%',
-            end: 'bottom bottom',
-            scrub: true,
-          },
-        }
-      );
-    } else {
-      tween = gsap.fromTo(
-        rowRef.current,
-        { xPercent: 50 },
-        {
-          xPercent: -77,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#services',
-            start: 'top 20%',
-            end: 'bottom bottom',
-            scrub: true,
-          },
-        }
-      );
+    const target = document.getElementById('scope-explorer');
+    if (target) {
+      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
     }
-
-    return () => {
-      tween?.scrollTrigger?.kill();
-      tween?.kill();
-    };
-  }, [reducedMotion]);
-
-  const handleCardEnter = (idx: number) => {
-    if (idx === activeIndex) return;
-    const gsap = getGsap();
-    const dur = 0.45 * (reducedMotion ? 0 : 1);
-
-    if (gsap) {
-      const prevIdx = activeIndex;
-      gsap.to(revealValuesRef.current[prevIdx], {
-        value: -40,
-        duration: dur,
-        ease: 'power2.out',
-        onUpdate: () => {
-          maskRefs.current[prevIdx]?.style.setProperty(
-            '--reveal',
-            `${revealValuesRef.current[prevIdx].value}%`
-          );
-        },
-      });
-      gsap.to(revealValuesRef.current[idx], {
-        value: 100,
-        duration: dur,
-        ease: 'power2.out',
-        onUpdate: () => {
-          maskRefs.current[idx]?.style.setProperty(
-            '--reveal',
-            `${revealValuesRef.current[idx].value}%`
-          );
-        },
-      });
-    }
-    setActiveIndex(idx);
   };
 
   return (
     <section
-      className={`services-section relative w-screen bg-[#070707] text-white ${
-        reducedMotion ? '' : 'h-[275vh]'
-      }`}
+      ref={sectionRef}
       id="services"
+      aria-labelledby="services-heading"
+      className="relative w-full bg-[#070707] text-white py-20 lg:py-24 px-5 sm:px-8 lg:px-[4vw] border-t border-white/10"
     >
-      <div className="relative pt-[6vw] px-[4vw] w-[60%] max-[1025px]:w-[85%] max-md:w-full max-[1025px]:px-[5vw] max-[1025px]:pt-[15vw]">
-        <CopyWrapper stagger={0.015}>
-          <h2 className="text-[5.5vw] leading-[1.2] max-[1025px]:text-[7vw] max-md:text-[9vw]">
-            Systems That Speak
-            <br />
-            to Your Market
-          </h2>
-        </CopyWrapper>
-
-        <div className="w-[75%] max-[1025px]:w-full mt-[1.5vw] max-[1025px]:mt-[5vw]">
-          <CopyWrapper splitBy="lines">
-            <p className="text-[1.25vw] max-[1025px]:text-[2.5vw] max-md:text-[4.5vw]">
-              Led by Michael Okpala in Lagos, TekBrandify® solves high-stakes commercial challenges with precision brand engineering. From iconic identity systems and high-speed custom web builds to autonomous AI workflows, our 5-pillar architecture compounds growth across every touchpoint.
+      <div className="mx-auto w-full max-w-[1380px]">
+        {/* Editorial 2-column section header */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end pb-12 lg:pb-16 border-b border-white/10">
+          <div className="lg:col-span-7">
+            <p className="text-sm font-medium text-[#F16B0D] mb-4">
+              Five Core Capabilities
             </p>
-          </CopyWrapper>
+            <h2
+              id="services-heading"
+              className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-none text-balance bg-gradient-to-r from-white to-[#9B9B9B] bg-clip-text text-transparent max-w-[680px]"
+            >
+              Systems That Speak{' '}
+              <br />
+              to Your Market
+            </h2>
+          </div>
+
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <p className="text-base text-white/75 leading-relaxed text-pretty max-w-[680px]">
+              Led by Michael Okpala in Lagos, TekBrandify® solves commercial bottlenecks with
+              precision brand engineering. From distinctive visual identities and fast custom web
+              flagships to autonomous AI lead pipelines, every pillar compounds measurable demand.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60 tabular-nums">
+              <span>5 Integrated Pillars</span>
+              <span aria-hidden="true">·</span>
+              <span>48h Rapid Sprint</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-white font-medium">Lagos to Global</span>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div
-        className={`services-sticky ${
-          reducedMotion
-            ? 'w-screen pb-[6vw]'
-            : 'w-screen h-screen sticky top-0 overflow-hidden flex flex-col max-md:mt-[-30vw]'
-        }`}
-      >
-        <div className={reducedMotion ? '' : 'relative flex-1 flex items-center'}>
-          <div
-            ref={rowRef}
-            className={`services-row ${
-              reducedMotion
-                ? 'grid grid-cols-3 gap-[1.6vw] px-[4vw] pt-[5vw] max-[1025px]:grid-cols-2 max-md:grid-cols-1'
-                : 'flex gap-[1.6vw] px-[4vw] will-change-transform max-[1025px]:gap-[2.5vw] max-md:gap-[6vw]'
-            }`}
-          >
-            {SERVICE_PILLARS.map((pillar, idx) => (
-              <a
-                key={pillar.title}
-                href={pillar.href}
-                onClick={(e) => {
-                  e.preventDefault();
-                  openModal(pillar.title);
+        {/* Asymmetric 12-column Architectural Bento Grid */}
+        <div className="mt-10 lg:mt-12 grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6">
+          {SCOPE_PILLARS.map((pillar, idx) => {
+            const colSpanClass =
+              pillar.gridSpan === 'wide'
+                ? 'md:col-span-12 lg:col-span-7'
+                : pillar.gridSpan === 'medium'
+                  ? 'md:col-span-12 lg:col-span-5'
+                  : 'md:col-span-6 lg:col-span-4';
+
+            const isLeadPillar = idx < 2;
+
+            return (
+              <article
+                key={pillar.id}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
                 }}
-                onMouseEnter={() => handleCardEnter(idx)}
-                className={`services-card ${
+                data-visible={reducedMotion ? 'true' : undefined}
+                className={`${colSpanClass} group relative flex flex-col justify-between rounded-2xl bg-[#141414] hover:bg-[#1C1C1C] border border-white/12 hover:border-white/25 p-6 lg:p-8 transition-[background-color,border-color,transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   reducedMotion
-                    ? 'relative rounded-lg p-[1.6vw] flex flex-col justify-between bg-[#161616] overflow-hidden min-h-[22vw] max-[1025px]:min-h-[32vw] max-[1025px]:p-[3vw] max-md:min-h-0 max-md:p-[5vw] border border-white/20'
-                    : 'relative w-[27vw] h-[30vw] shrink-0 rounded-lg p-[1.6vw] flex flex-col justify-between bg-[#161616] overflow-hidden max-[1025px]:w-[55vw] max-[1025px]:h-[65vw] max-[1025px]:p-[3vw] max-md:w-[75vw] max-md:h-[85vw] max-md:p-[5vw] border border-white/20 group'
+                    ? 'opacity-100 translate-y-0'
+                    : 'opacity-0 translate-y-8 data-[visible=true]:opacity-100 data-[visible=true]:translate-y-0'
                 }`}
+                style={{
+                  transitionDelay: reducedMotion ? '0ms' : `${idx * 65}ms`,
+                }}
               >
-                <div
-                  ref={(el) => {
-                    maskRefs.current[idx] = el;
-                    el?.style.setProperty('--reveal', `${revealValuesRef.current[idx].value}%`);
-                  }}
-                  className="absolute inset-0 bg-linear-to-r from-[#F16B0D] to-[#E61416] radial-mask-bg-fill"
-                />
+                {/* Top metadata bar: clean unboxed editorial index */}
+                <div>
+                  <div className="flex items-center justify-between gap-3 pb-5 border-b border-white/10">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm tabular-nums min-w-0">
+                      <span className="font-semibold text-[#F16B0D]">{pillar.index}.</span>
+                      <span className="text-white/55">48h Sprint</span>
+                      <span aria-hidden="true" className="text-white/30">·</span>
+                      <span className="font-medium text-white/85">
+                        From {formatNaira(pillar.prices.sprint)}
+                      </span>
+                    </div>
 
-                <div className="relative flex justify-end">
-                  <div
-                    ref={(el) => {
-                      arrowCircleRefs.current[idx] = el;
-                    }}
-                    className={`w-[3vw] h-[3vw] rounded-full flex items-center justify-center border-white/30 border max-[1025px]:w-[7vw] max-[1025px]:h-[7vw] max-md:w-[9vw] max-md:h-[9vw] duration-300 ease-out overflow-hidden relative ${
-                      activeIndex === idx ? 'bg-white text-black' : 'text-white'
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openModal({
+                          services: [pillar.title],
+                          presetBrief: `Interested in a 48h Rapid Sprint for ${pillar.title}.`,
+                        })
+                      }
+                      aria-label={`Book 48h Rapid Sprint for ${pillar.title}`}
+                      className="size-11 rounded-full border border-white/20 bg-[#1F1F1F] text-white flex items-center justify-center shrink-0 transition-[background-color,color,transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:bg-[#F16B0D] group-hover:border-[#F16B0D] group-hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F16B0D] cursor-pointer"
+                    >
+                      <ArrowUpRight
+                        size={18}
+                        weight="bold"
+                        className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      />
+                    </button>
+                  </div>
+
+                  {/* Pillar Headline & Tagline */}
+                  <div className="mt-6">
+                    <h3
+                      className={`${
+                        isLeadPillar ? 'text-2xl lg:text-3xl' : 'text-xl lg:text-2xl'
+                      } font-semibold tracking-tight text-white leading-tight text-balance`}
+                    >
+                      {pillar.title}
+                    </h3>
+                    <p className="mt-3 text-sm sm:text-base text-white/70 leading-relaxed text-pretty max-w-[540px]">
+                      {pillar.tagline}
+                    </p>
+                  </div>
+
+                  {/* Outcome highlight block (consistent vertical stack for crisp alignment across grid) */}
+                  <div className="mt-5 pt-4 border-t border-white/8 flex flex-col gap-1 text-sm">
+                    <span className="font-semibold text-white tabular-nums">
+                      {pillar.outcomeMetric}
+                    </span>
+                    <span className="text-xs text-white/55 leading-relaxed">
+                      {pillar.outcomeDetail}
+                    </span>
+                  </div>
+
+                  {/* Deliverables list */}
+                  <ul
+                    className={`mt-5 grid gap-2.5 ${
+                      isLeadPillar ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
                     }`}
                   >
-                    <div className="group-hover:translate-x-[150%] group-hover:translate-y-[-150%] duration-300 ease-out">
-                      <ArrowUpRight size={20} />
-                    </div>
-                    <div className="absolute translate-x-[-150%] translate-y-[150%] group-hover:translate-x-0 group-hover:translate-y-0 duration-300 ease-out">
-                      <ArrowUpRight size={20} />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <h3 className="text-[2.3vw] font-normal mb-[1vw] max-[1025px]:text-[4.8vw] max-md:text-[6.2vw] leading-[1.15]">
-                    {pillar.title}
-                  </h3>
-                  <ul className="space-y-[0.4vw] list-disc pl-[0.5vw] max-[1025px]:space-y-[1vw] max-md:space-y-[1.8vw]">
-                    {pillar.items.map((item) => (
+                    {pillar.summaryDeliverables.map((item) => (
                       <li
                         key={item}
-                        className="flex items-center gap-[0.7vw] text-[1.25vw] text-white max-[1025px]:text-[3vw] max-md:text-[4vw]"
+                        className="flex items-start gap-2.5 text-sm text-white/85 leading-snug"
                       >
-                        <span className="size-1.5 bg-white rounded-full shrink-0" />{' '}
+                        <span
+                          aria-hidden="true"
+                          className="mt-2 size-1.5 rounded-full bg-[#F16B0D] shrink-0"
+                        />
                         <span>{item}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
-              </a>
-            ))}
-          </div>
+
+                {/* Bottom functional actions */}
+                <div className="mt-8 pt-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleConfigureClick(pillar.id)}
+                    className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center sm:justify-start gap-2 text-sm font-medium text-white/85 hover:text-[#F16B0D] transition-colors duration-300 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F16B0D] rounded-md px-1 py-2 sm:py-1"
+                  >
+                    <SlidersHorizontal size={16} weight="bold" aria-hidden="true" />
+                    <span>Explore in Scope Builder</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openModal({
+                        services: [pillar.title],
+                        presetBrief: `Interested in a 48h Rapid Sprint for ${pillar.title}.`,
+                      })
+                    }
+                    className="min-h-[44px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-lg bg-[#272727] hover:bg-white text-white hover:text-[#070707] text-sm font-semibold transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F16B0D]"
+                  >
+                    Book {pillar.index} Sprint
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

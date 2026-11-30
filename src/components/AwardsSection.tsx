@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react';
 import { getGsap } from '../utils/gsapGlobal';
 import { AWARDS_LIST } from '../data/tekbrandifyData';
 import CopyWrapper from './CopyWrapper';
+import { useGetInTouchModal } from './GetInTouchModal';
 
 let audioCtx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
@@ -255,10 +257,13 @@ function StringLine({
 }
 
 export default function AwardsSection() {
+  const { openCaseStudyById } = useGetInTouchModal();
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const previewCardRef = useRef<HTMLDivElement>(null);
   const previewWrapRef = useRef<HTMLDivElement>(null);
   const imgItemRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lineWrapRefs = useRef<Array<HTMLDivElement | null>>([]);
   const topZRef = useRef(AWARDS_LIST.length);
   const reducedMotionRef = useRef(false);
@@ -318,6 +323,7 @@ export default function AwardsSection() {
   }, []);
 
   const activateRow = useCallback((idx: number) => {
+    setHoveredIdx(idx);
     const gsap = getGsap();
     if (!gsap) return;
     const rowEl = rowRefs.current[idx];
@@ -395,18 +401,46 @@ export default function AwardsSection() {
   }, [checkHit]);
 
   return (
-    <section className="relative w-screen bg-[#070707] text-white py-[7vw]" id="awards">
-      <div className="w-screen flex items-center px-[4vw] gap-[4vw] max-[1025px]:px-[5vw]">
+    <section className="relative w-full overflow-x-clip bg-[#070707] text-white py-[7vw] max-md:py-16" id="awards">
+      <div className="w-full flex items-center px-[4vw] gap-[4vw] max-[1025px]:px-[5vw]">
         <div className="w-full">
-          <CopyWrapper stagger={0.015}>
-            <h2 className="text-[5.5vw] leading-[1.2] mb-[4vw] max-[1025px]:text-[7vw] max-md:text-[9vw]">
-              Awards and Industry
-              <br />
-              Recognition
-            </h2>
-          </CopyWrapper>
+          <div className="flex flex-wrap items-end justify-between gap-6 mb-[4vw] max-md:mb-8">
+            <CopyWrapper stagger={0.015}>
+              <h2 className="text-[5.5vw] leading-[1.2] max-[1025px]:text-[7vw] max-md:text-[9vw]">
+                Awards and Industry
+                <br />
+                Recognition
+              </h2>
+            </CopyWrapper>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSoundEnabled((prev) => {
+                  const next = !prev;
+                  if (next) playPluckSound(36);
+                  return next;
+                });
+              }}
+              aria-pressed={soundEnabled}
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs text-white/80 hover:border-[#F16B0D]/60 hover:text-white transition-colors duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F16B0D]"
+            >
+              {soundEnabled ? (
+                <Volume2 size={15} className="text-[#F16B0D]" />
+              ) : (
+                <VolumeX size={15} className="text-white/45" />
+              )}
+              <span>
+                Acoustic Strings: {soundEnabled ? 'On' : 'Muted'}
+              </span>
+              <span className="text-white/40 max-sm:hidden">
+                · Move over lines to strum
+              </span>
+            </button>
+          </div>
 
           <div
+            className="relative"
             onMouseEnter={() => {
               const gsap = getGsap();
               gsap?.to(previewWrapRef.current, {
@@ -417,6 +451,7 @@ export default function AwardsSection() {
             }}
             onMouseLeave={() => {
               activeIdxRef.current = null;
+              setHoveredIdx(null);
               const gsap = getGsap();
               gsap?.to(previewWrapRef.current, {
                 opacity: 0,
@@ -425,38 +460,68 @@ export default function AwardsSection() {
               });
             }}
           >
-            {AWARDS_LIST.map((award, idx) => (
-              <React.Fragment key={award.title}>
-                {idx !== 0 && (
-                  <div
-                    ref={(el) => {
-                      lineWrapRefs.current[idx - 1] = el;
-                    }}
-                    className="relative h-px w-full origin-left scale-x-0"
-                  >
-                    <StringLine strokeColor="rgba(255, 255, 255, 0.4)" />
-                  </div>
-                )}
+            {AWARDS_LIST.map((award, idx) => {
+              const isRowActive = hoveredIdx === idx;
+              return (
+                <React.Fragment key={award.title}>
+                  {idx !== 0 && (
+                    <div
+                      ref={(el) => {
+                        lineWrapRefs.current[idx - 1] = el;
+                      }}
+                      className="relative h-px w-full origin-left scale-x-0"
+                    >
+                      <StringLine
+                        strokeColor="rgba(255, 255, 255, 0.4)"
+                        sound={soundEnabled}
+                      />
+                    </div>
+                  )}
 
-                <div
-                  ref={(el) => {
-                    rowRefs.current[idx] = el;
-                  }}
-                  className="relative py-8 awards-container"
-                >
-                  <CopyWrapper splitBy="lines">
-                    <h3 className="text-[1.8vw] font-normal max-[1025px]:text-[3.4vw] max-md:text-[5.5vw]">
-                      {award.title}
-                    </h3>
-                  </CopyWrapper>
-                  <CopyWrapper splitBy="lines">
-                    <p className="text-[1.25vw] tracking-wide text-white/30 mt-3 max-[1025px]:text-[2.2vw] max-md:text-[3.6vw]">
-                      {award.meta}
-                    </p>
-                  </CopyWrapper>
-                </div>
-              </React.Fragment>
-            ))}
+                  <button
+                    type="button"
+                    ref={(el) => {
+                      rowRefs.current[idx] = el;
+                    }}
+                    onClick={() => openCaseStudyById(award.projectId)}
+                    onFocus={() => activateRow(idx)}
+                    aria-label={`${award.title} — ${award.meta}. Inspect linked case study`}
+                    className="group relative w-full text-left py-8 awards-container flex items-center justify-between gap-6 cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F16B0D] rounded-lg"
+                  >
+                    <div className="max-w-[46%] max-[1025px]:max-w-full">
+                      <CopyWrapper splitBy="lines">
+                        <h3
+                          className={`text-[1.8vw] font-normal max-[1025px]:text-[3.4vw] max-md:text-[5.5vw] transition-colors duration-300 ${
+                            isRowActive ? 'text-[#F16B0D]' : 'text-white group-hover:text-[#F16B0D]'
+                          }`}
+                        >
+                          {award.title}
+                        </h3>
+                      </CopyWrapper>
+                      <CopyWrapper splitBy="lines">
+                        <p className="text-[1.25vw] tracking-wide text-white/40 mt-3 max-[1025px]:text-[2.2vw] max-md:text-[3.6vw]">
+                          {award.meta}
+                        </p>
+                      </CopyWrapper>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-white/55 group-hover:text-[#F16B0D] transition-colors duration-300 shrink-0"
+                    >
+                      <span className="max-sm:hidden">Inspect Case Study</span>
+                      <span className="sm:hidden size-9 rounded-full border border-white/15 bg-white/5 flex items-center justify-center text-white/80">
+                        <ArrowUpRight size={16} />
+                      </span>
+                      <ArrowUpRight
+                        size={15}
+                        className="max-sm:hidden transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      />
+                    </span>
+                  </button>
+                </React.Fragment>
+              );
+            })}
 
             <div
               ref={(el) => {
@@ -464,36 +529,41 @@ export default function AwardsSection() {
               }}
               className="relative h-px w-full origin-left scale-x-0"
             >
-              <StringLine strokeColor="rgba(255, 255, 255, 0.4)" />
+              <StringLine
+                strokeColor="rgba(255, 255, 255, 0.4)"
+                sound={soundEnabled}
+              />
             </div>
-          </div>
-        </div>
 
-        <div
-          ref={previewWrapRef}
-          className="w-[40vw] flex justify-center absolute right-[10%] pointer-events-none opacity-0 max-[1025px]:hidden image-container"
-        >
-          <div
-            ref={previewCardRef}
-            className="w-[40vw] h-[22vw] relative bg-[#070707] rounded-lg overflow-hidden shadow-2xl will-change-transform"
-          >
-            {AWARDS_LIST.map((award, idx) => (
+            <div
+              ref={previewWrapRef}
+              className="w-[28vw] flex justify-center absolute right-[15%] top-1/2 -translate-y-1/2 pointer-events-none opacity-0 max-[1025px]:hidden image-container z-20"
+            >
               <div
-                key={award.title}
-                ref={(el) => {
-                  imgItemRefs.current[idx] = el;
-                }}
-                className="absolute inset-0"
+                ref={previewCardRef}
+                className="w-[28vw] h-[16vw] relative bg-[#070707] rounded-xl overflow-hidden shadow-2xl will-change-transform border border-white/15"
               >
-                <img
-                  src={award.imgSrc}
-                  alt={award.title}
-                  className="w-full h-full object-cover rounded-lg"
-                  width={600}
-                  height={400}
-                />
+                {AWARDS_LIST.map((award, idx) => (
+                  <div
+                    key={award.title}
+                    ref={(el) => {
+                      imgItemRefs.current[idx] = el;
+                    }}
+                    className="absolute inset-0"
+                  >
+                    <img
+                      src={award.imgSrc}
+                      alt={award.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover rounded-xl"
+                      width={600}
+                      height={400}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
         </div>
       </div>

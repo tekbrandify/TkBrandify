@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getGsap } from '../utils/gsapGlobal';
-import { useLenis } from './LenisProvider';
 import CopyWrapper from './CopyWrapper';
+import { useLenis } from './LenisProvider';
 
 const p1 = '/media/portfolio-img-1.006uvpvyjl7kz.webp';
 const p2 = '/media/portfolio-img-2.2ys49j7gkfz7j.webp';
@@ -27,6 +27,7 @@ export default function HeroSection() {
 
   const lenis = useLenis();
   const lenisRef = useRef(lenis);
+  const didIntroFinishRef = useRef(false);
 
   useEffect(() => {
     lenisRef.current = lenis;
@@ -48,15 +49,49 @@ export default function HeroSection() {
   }, []);
 
   useEffect(() => {
-    lenis?.stop();
+    if (!didIntroFinishRef.current) {
+      lenis?.stop();
+    }
   }, [lenis]);
 
-  // Initial load timeline: --reveal mask expansion (-40% to 125%), H1 at 1.0s, subhead at 1.5s, header drop at 1.8s
+  // Exact live intro choreography: diagonal mask reveal, staggered CopyWrapper triggers, header slide-in & Lenis unlock
   useEffect(() => {
     if (didInitRef.current) return;
     const gsap = getGsap();
-    if (!gsap) return;
+    const header = document.getElementById('header');
+    const headerLogo = document.getElementById('header-logo');
+
+    if (!gsap) {
+      if (maskRevealContainerRef.current) {
+        maskRevealContainerRef.current.style.setProperty('--reveal', '125%');
+        maskRevealContainerRef.current.style.opacity = '1';
+      }
+      if (header) header.style.opacity = '1';
+      if (headerLogo) headerLogo.style.opacity = '1';
+      setStartH1(true);
+      setStartSubhead(true);
+      didIntroFinishRef.current = true;
+      lenisRef.current?.start();
+      return;
+    }
+
     didInitRef.current = true;
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      maskRevealContainerRef.current?.style.setProperty('--reveal', '125%');
+      gsap.set([maskRevealContainerRef.current, header, headerLogo].filter(Boolean), {
+        opacity: 1,
+        yPercent: 0,
+      });
+      setStartH1(true);
+      setStartSubhead(true);
+      didIntroFinishRef.current = true;
+      lenisRef.current?.start();
+      return () => {
+        didInitRef.current = false;
+      };
+    }
 
     const state = { reveal: -40 };
     const tl = gsap.timeline();
@@ -83,17 +118,24 @@ export default function HeroSection() {
       .call(() => setStartSubhead(true), undefined, 1.5)
       .call(
         () => {
-          const headerEl = document.getElementById('header');
-          const logoEl = document.getElementById('header-logo');
+          const hdr = document.getElementById('header');
+          if (!hdr) {
+            didIntroFinishRef.current = true;
+            lenisRef.current?.start();
+            return;
+          }
           gsap.fromTo(
-            [headerEl, logoEl].filter(Boolean),
+            hdr,
             { yPercent: -50, opacity: 0 },
             {
               yPercent: 0,
               opacity: 1,
               duration: 0.8,
               ease: 'power3.out',
-              onComplete: () => lenisRef.current?.start(),
+              onComplete: () => {
+                didIntroFinishRef.current = true;
+                lenisRef.current?.start();
+              },
             }
           );
         },
@@ -109,7 +151,7 @@ export default function HeroSection() {
     };
   }, []);
 
-  // Scroll scrub: Container scales down to 0.5x while unblurring the background dual-marquee
+  // Exact live scroll scrub: Hero container scales to 0.5x while dual marquee unblurs from blur(24px) opacity 0.35
   useEffect(() => {
     const gsap = getGsap();
     if (!stickyContainerRef.current || !sectionRef.current || !gsap) return;
@@ -154,9 +196,9 @@ export default function HeroSection() {
     };
   }, []);
 
-  // Mousemove parallax on desktop targeting the inner image container (do not overwrite CSS positioning)
+  // Exact live mousemove parallax on desktop (0.08 lerp, -30/-12px offsets; settles cleanly when idle)
   useEffect(() => {
-    let rafId: number;
+    let rafId = 0;
     const gsap = getGsap();
     if (
       globalThis.innerWidth <= 1024 ||
@@ -177,17 +219,6 @@ export default function HeroSection() {
       currentTextY: 0,
     };
 
-    const onMouseMove = (e: MouseEvent) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = (e.clientY / window.innerHeight) * 2 - 1;
-      pos.targetImgX = -(30 * nx);
-      pos.targetTextX = -(12 * nx);
-      pos.targetImgY = -(30 * ny);
-      pos.targetTextY = -(12 * ny);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-
     const tick = () => {
       pos.currentImgX += (pos.targetImgX - pos.currentImgX) * 0.08;
       pos.currentTextX += (pos.targetTextX - pos.currentTextX) * 0.08;
@@ -200,13 +231,37 @@ export default function HeroSection() {
       if (textParallaxRef.current) {
         gsap.set(textParallaxRef.current, { x: pos.currentTextX, y: pos.currentTextY });
       }
-      rafId = requestAnimationFrame(tick);
+
+      const settled =
+        Math.abs(pos.targetImgX - pos.currentImgX) < 0.05 &&
+        Math.abs(pos.targetImgY - pos.currentImgY) < 0.05 &&
+        Math.abs(pos.targetTextX - pos.currentTextX) < 0.05 &&
+        Math.abs(pos.targetTextY - pos.currentTextY) < 0.05;
+
+      if (!settled) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
+    const onMouseMove = (e: MouseEvent) => {
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = (e.clientY / window.innerHeight) * 2 - 1;
+      pos.targetImgX = -(30 * nx);
+      pos.targetTextX = -(12 * nx);
+      pos.targetImgY = -(30 * ny);
+      pos.targetTextY = -(12 * ny);
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 
@@ -272,7 +327,7 @@ export default function HeroSection() {
         </div>
       </div>
 
-      {/* Dual Marquee Background revealed on scroll scrub */}
+      {/* Dual Marquee Background revealed smoothly on scroll scrub */}
       <div ref={marqueeBgRef} className="absolute inset-0 w-full h-full bg-[#070707]">
         <div className="w-full h-screen sticky top-0 px-[4vw] flex gap-[2.5vw] overflow-hidden">
           <div className="w-[50%] h-fit flex flex-col gap-[2.5vw] marquee-1">

@@ -111,6 +111,7 @@ export default function AnimatedButton({
   return (
     <a
       href={href}
+      aria-label={rest['aria-label'] || btnText}
       {...rest}
       onMouseEnter={() => {
         if (!isMobile) triggerEnter();
@@ -129,12 +130,12 @@ export default function AnimatedButton({
           }, 1000);
         }
       }}
-      className={`group relative flex w-fit items-center justify-center gap-[0.9vw] h-[3.5vw] px-[2vw] rounded-full overflow-hidden whitespace-nowrap no-underline font-medium text-[1.5vw] transition-colors border-white/20! duration-500 motion-reduce:transition-none max-[1025px]:gap-[1.6vw] max-[1025px]:h-[8vw] max-[1025px]:px-[3.5vw] max-[1025px]:text-[3vw] max-[1025px]:font-normal max-[1025px]:motion-reduce:transition-none max-md:gap-[2.4vw] max-md:h-[12vw] max-md:px-[5vw] max-md:text-[4.2vw] max-md:motion-reduce:transition-none ${className}`}
+      className={`group relative flex w-fit items-center justify-center gap-[0.9vw] h-[3.5vw] px-[2vw] rounded-full overflow-hidden whitespace-nowrap no-underline font-medium text-[1.5vw] transition-all border-white/20! duration-500 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#F16B0D] focus-visible:outline-offset-2 motion-reduce:transition-none max-[1025px]:gap-[1.6vw] max-[1025px]:h-[8vw] max-[1025px]:px-[3.5vw] max-[1025px]:text-[3vw] max-[1025px]:font-normal max-[1025px]:motion-reduce:transition-none max-md:gap-[2.4vw] max-md:h-11 max-md:px-5 max-md:text-sm max-md:motion-reduce:transition-none ${className}`}
       style={{ background: bgColor, color: hovered ? hoverTextColor : textColor }}
     >
       <span
         aria-hidden={true}
-        className="relative z-10 flex shrink-0 items-center justify-center w-[0.5vw] h-[0.5vw] max-[1025px]:w-[1.5vw] max-[1025px]:h-[1.5vw] max-md:w-[2.3vw] max-md:h-[2.3vw]"
+        className="relative z-10 flex shrink-0 items-center justify-center w-[0.5vw] h-[0.5vw] max-[1025px]:w-[1.5vw] max-[1025px]:h-[1.5vw] max-md:w-2 max-md:h-2"
         style={{ marginTop: '0.08em' }}
       >
         <span
@@ -150,16 +151,17 @@ export default function AnimatedButton({
         {btnText}
       </span>
       <span
+        aria-hidden="true"
         className={`absolute left-1/2 top-1/2 z-20 block h-[1.3em] -translate-x-1/2 -translate-y-1/2 overflow-hidden ${textClassName}`}
         style={{ marginTop: '0.08em' }}
       >
-        <span ref={textRef} className="block leading-[1.3]" aria-hidden={false}>
+        <span ref={textRef} className="block leading-[1.3]">
           {btnText}
         </span>
       </span>
       <span
         aria-hidden="true"
-        className="block shrink-0 w-[0.5vw] max-[1025px]:w-[1.5vw] max-md:w-[2.3vw]"
+        className="block shrink-0 w-[0.5vw] max-[1025px]:w-[1.5vw] max-md:w-2"
       />
     </a>
   );

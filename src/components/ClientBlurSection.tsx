@@ -11,7 +11,7 @@ const CLIENT_LOGOS = [
   { src: '/media/clients-6.1_xtm6aakyuxq.webp', alt: 'Global Partner 6' },
 ];
 
-const ALL_CLIENT_LOGOS = [...CLIENT_LOGOS, ...CLIENT_LOGOS];
+const REPEATED_LOGOS = [...CLIENT_LOGOS, ...CLIENT_LOGOS];
 
 export default function ClientBlurSection() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -19,10 +19,10 @@ export default function ClientBlurSection() {
 
   useEffect(() => {
     const gsap = getGsap();
-    const gridEl = gridRef.current;
-    if (!gridEl || !sectionRef.current || !gsap) return;
+    const grid = gridRef.current;
+    if (!grid || !sectionRef.current || !gsap) return;
 
-    const items = Array.from(gridEl.querySelectorAll('.grid__item')) as HTMLElement[];
+    const items = Array.from(grid.querySelectorAll('.grid__item'));
     const count = items.length;
     if (count === 0) return;
 
@@ -38,25 +38,25 @@ export default function ClientBlurSection() {
       });
 
       const isDesktop = globalThis.innerWidth > 1024;
-      const inDur = isDesktop ? 1.5 : 4;
-      const outDur = isDesktop ? 1.5 : 3.5;
-      const groupStep = inDur + 0.4;
+      const inDuration = isDesktop ? 1.5 : 4;
+      const outDuration = isDesktop ? 1.5 : 3.5;
+      const batchGap = inDuration + 0.4;
       const itemStagger = isDesktop ? 0.4 : 0.5;
 
       const batches: number[][] = [];
       for (let i = 0; i < count; ) {
         const size = Math.min(count - i, gsap.utils.random(2, 3, 1));
-        batches.push(Array.from({ length: size }, (_, k) => i + k));
+        batches.push(Array.from({ length: size }, (_, offset) => i + offset));
         i += size;
       }
 
-      batches.forEach((batch, bIdx) => {
-        const batchStart = bIdx * groupStep;
-        batch.forEach((itemIdx, k) => {
-          const el = items[itemIdx];
-          const startAt = batchStart + k * itemStagger;
+      batches.forEach((batch, batchIndex) => {
+        const batchStart = batchIndex * batchGap;
+        batch.forEach((itemIndex, offsetInBatch) => {
+          const item = items[itemIndex];
+          const itemStart = batchStart + offsetInBatch * itemStagger;
 
-          gsap.set(el, {
+          gsap.set(item, {
             transformOrigin: '0% 0%',
             opacity: 0,
             x: isDesktop ? gsap.utils.random(-180, 180) : 0,
@@ -66,23 +66,23 @@ export default function ClientBlurSection() {
           });
 
           tl.to(
-            el,
+            item,
             {
               z: 0,
               opacity: 1,
               filter: 'blur(0px)',
-              duration: inDur,
+              duration: inDuration,
             },
-            startAt
+            itemStart
           ).to(
-            el,
+            item,
             {
               filter: 'blur(10px)',
               opacity: 0,
               z: isDesktop ? gsap.utils.random(1400, 1800) : gsap.utils.random(500, 700),
-              duration: outDur,
+              duration: outDuration,
             },
-            startAt + inDur
+            itemStart + inDuration
           );
         });
       });
@@ -112,7 +112,7 @@ export default function ClientBlurSection() {
           ref={gridRef}
           className="grid grid-cols-5 gap-[3vw] perspective-[350vw] max-md:grid-cols-3 max-md:gap-[6vw]"
         >
-          {ALL_CLIENT_LOGOS.map((logo, idx) => (
+          {REPEATED_LOGOS.map((logo, idx) => (
             <div
               key={idx}
               className="grid__item flex h-[8vw] w-[14vw] items-center justify-center max-md:h-[22vw] max-md:w-[26vw]"
