@@ -43,6 +43,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const handleNavigateSection = useCallback((hash: string) => {
+    const cleanHash = hash.startsWith('#') ? hash : `#${hash}`;
+    window.history.pushState({}, '', `/${cleanHash}`);
+    setPathname('/');
+    window.requestAnimationFrame(() => {
+      const target = document.querySelector(cleanHash);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }, []);
+
   // Shared scope state connecting ServicesSection ("Systems That Speak to Your Market")
   // directly to the Interactive Five Pillar Scope Explorer starting from ₦360,000
   const [selectedScopePillarIds, setSelectedScopePillarIds] = useState<string[]>([
@@ -62,7 +74,13 @@ export default function App() {
   }, []);
 
   if (!isHomePath(pathname)) {
-    return <NotFoundView pathname={pathname} onGoHome={handleGoHome} />;
+    return (
+      <NotFoundView
+        pathname={pathname}
+        onGoHome={handleGoHome}
+        onNavigateSection={handleNavigateSection}
+      />
+    );
   }
 
   return (

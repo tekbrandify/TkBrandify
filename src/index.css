@@ -183,3 +183,34 @@ body {
   height: 150px;
   top: -75px;
 }
+
+@keyframes notfound-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+.notfound-float-slow {
+  animation: notfound-float 6.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.notfound-float-mid {
+  animation: notfound-float 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: -1.4s;
+}
+
+.notfound-float-fast {
+  animation: notfound-float 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: -2.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notfound-float-slow,
+  .notfound-float-mid,
+  .notfound-float-fast {
+    animation: none;
+  }
+}
