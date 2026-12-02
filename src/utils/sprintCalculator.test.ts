@@ -18,7 +18,7 @@ test('calculateSprintEstimate applies bundle synergy and tier multiplier accurat
     currency: 'USD',
     monthlyGrowthBudgetUsd: 5000,
   });
-  assert.equal(rapidSingle.minInvestmentUsd, 1800);
+  assert.equal(rapidSingle.minInvestmentUsd, 1440);
   assert.equal(rapidSingle.tier.durationLabel, '48 Hours');
   assert.ok(rapidSingle.estimatedRoas >= 3.0 && rapidSingle.estimatedRoas <= 5.2);
   assert.ok(rapidSingle.briefSummary.includes('48h Rapid Sprint'));

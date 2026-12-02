@@ -164,7 +164,7 @@ export default function ScopeExplorerSection({
               </h3>
               <p className="mt-3 text-base text-white/70 leading-relaxed text-pretty">
                 Select one or more pillars below and switch execution depth to see live deliverables,
-                delivery timelines, and transparent Naira pricing starting from ₦360,000.
+                delivery timelines, and transparent Naira pricing starting from ₦288,000.
               </p>
             </div>
 
@@ -213,7 +213,7 @@ export default function ScopeExplorerSection({
                     : 'bg-[#141414] text-white/75 border-white/15 hover:border-white/35'
                 }`}
               >
-                Brand Sprint · ₦360,000
+                Brand Sprint · ₦288,000
               </button>
               <button
                 type="button"
@@ -436,10 +436,10 @@ export default function ScopeExplorerSection({
                 /* Composed Empty State */
                 <div className="py-10 text-left space-y-5">
                   <p className="text-xl font-semibold text-white">
-                    Start building your scope from ₦360,000
+                    Start building your scope from ₦288,000
                   </p>
                   <p className="text-sm text-white/65 leading-relaxed">
-                    Select any pillar to configure a 48 hour Rapid Sprint starting from ₦360,000,
+                    Select any pillar to configure a 48 hour Rapid Sprint starting from ₦288,000,
                     or combine two or more pillars to unlock automatic 10% to 15% bundle savings.
                   </p>
                   <button
@@ -447,7 +447,7 @@ export default function ScopeExplorerSection({
                     onClick={() => applyPreset(['brand-identity'], 'sprint')}
                     className="w-full sm:w-auto min-h-[48px] px-5 py-3 rounded-lg bg-[#F16B0D] hover:bg-[#d95d09] text-white text-sm font-semibold transition-colors duration-300 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F16B0D]"
                   >
-                    Restore Brand Identity Sprint (₦360,000)
+                    Restore Brand Identity Sprint (₦288,000)
                   </button>
                 </div>
               ) : (

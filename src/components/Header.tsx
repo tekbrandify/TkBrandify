@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock, MapPin, Menu, X } from 'lucide-react';
 import { formatLagosTime, getLagosTimeParts } from '../utils/copySplitter';
+import { useBodyScrollLock } from '../utils/scrollLock';
 import TekBrandifyLogo from './TekBrandifyLogo';
 import { useGetInTouchModal } from './GetInTouchModal';
 import { useLenis } from './LenisProvider';
@@ -138,6 +139,8 @@ export default function Header() {
   }, [clockPopoverOpen]);
 
   // Lock body scroll when mobile menu is open
+  useBodyScrollLock(mobileMenuOpen);
+
   useEffect(() => {
     if (!mobileMenuOpen) return;
     lenis?.stop();
@@ -336,7 +339,10 @@ export default function Header() {
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Navigation"
-          className="fixed inset-0 z-[110] bg-[#070707]/96 backdrop-blur-2xl flex flex-col justify-between overflow-y-auto px-[5vw] pt-3 pb-10 lg:hidden"
+          data-lenis-prevent=""
+          data-lenis-prevent-touch=""
+          data-lenis-prevent-wheel=""
+          className="fixed inset-0 z-[110] bg-[#070707]/96 backdrop-blur-2xl flex flex-col justify-between overflow-y-auto overscroll-contain touch-pan-y px-[5vw] pt-3 pb-[max(2.5rem,env(safe-area-inset-bottom))] lg:hidden"
         >
           {/* Mirror Top Bar Alignment so Opening/Closing Never Jumps */}
           <div className="flex items-center justify-between gap-4 pb-8">

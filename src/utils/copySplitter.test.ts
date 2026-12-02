@@ -58,11 +58,26 @@ test('buildWhatsAppUrl encodes selected service pills and inquiry details for +2
 });
 
 test('validateInquiryPayload rejects missing fields, invalid email, CRLF injection, or oversized payloads', () => {
-  assert.equal(validateInquiryPayload({ name: '', email: 'a@b.co', message: 'Hi' }).valid, false);
-  assert.equal(
-    validateInquiryPayload({ name: 'Tunde', email: 'not-an-email', message: 'Launch sprint' }).valid,
-    false
-  );
+  const missingName = validateInquiryPayload({ name: '', email: 'a@b.co', message: 'Hi' });
+  assert.equal(missingName.valid, false);
+  assert.equal(missingName.firstErrorField, 'name');
+  assert.ok(missingName.fieldErrors?.name);
+
+  const badEmail = validateInquiryPayload({ name: 'Tunde', email: 'not-an-email', message: 'Launch sprint' });
+  assert.equal(badEmail.valid, false);
+  assert.equal(badEmail.firstErrorField, 'email');
+  assert.ok(badEmail.fieldErrors?.email);
+
+  const badPhone = validateInquiryPayload({
+    name: 'Tunde Bakare',
+    email: 'tunde@veloce.africa',
+    phone: 'abc12',
+    message: 'Launch sprint',
+  });
+  assert.equal(badPhone.valid, false);
+  assert.equal(badPhone.firstErrorField, 'phone');
+  assert.ok(badPhone.fieldErrors?.phone);
+
   assert.equal(
     validateInquiryPayload({
       name: 'Tunde\r\nBcc: attacker@example.com',
@@ -91,6 +106,7 @@ test('validateInquiryPayload rejects missing fields, invalid email, CRLF injecti
     validateInquiryPayload({
       name: 'Tunde Bakare',
       email: 'tunde@veloce.africa',
+      phone: '+234 806 782 0332',
       services: ['Web Development'],
       message: '48h WebGL launch needed',
     }).valid,

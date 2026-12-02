@@ -35,7 +35,7 @@ export const EXECUTION_TIERS: ExecutionTier[] = [
     id: 'sprint',
     label: '48h Rapid Sprint',
     shortLabel: '48h Sprint',
-    summary: 'Focused 48 hour launch scoped by discipline, starting from ₦360,000.',
+    summary: 'Focused 48 hour launch scoped by discipline, starting from ₦288,000.',
     turnaroundNote: '48 hours for 1 pillar',
   },
   {
@@ -64,9 +64,9 @@ export const SCOPE_PILLARS: ScopePillarConfig[] = [
     outcomeDetail: 'Measured across consumer and digital flagship rebrands.',
     gridSpan: 'wide',
     prices: {
-      sprint: 360_000,
-      growth: 684_000,
-      flagship: 1_260_000,
+      sprint: 288_000,
+      growth: 547_200,
+      flagship: 1_008_000,
     },
     days: {
       sprint: 2,
@@ -106,9 +106,9 @@ export const SCOPE_PILLARS: ScopePillarConfig[] = [
     outcomeDetail: 'Fast loading landing systems with clean technical SEO.',
     gridSpan: 'medium',
     prices: {
-      sprint: 612_000,
-      growth: 1_188_000,
-      flagship: 2_304_000,
+      sprint: 489_600,
+      growth: 950_400,
+      flagship: 1_843_200,
     },
     days: {
       sprint: 2,
@@ -148,9 +148,9 @@ export const SCOPE_PILLARS: ScopePillarConfig[] = [
     outcomeDetail: 'Streamlined flows across web and mobile products.',
     gridSpan: 'standard',
     prices: {
-      sprint: 432_000,
-      growth: 828_000,
-      flagship: 1_512_000,
+      sprint: 345_600,
+      growth: 662_400,
+      flagship: 1_209_600,
     },
     days: {
       sprint: 2,
@@ -190,9 +190,9 @@ export const SCOPE_PILLARS: ScopePillarConfig[] = [
     outcomeDetail: 'Verified across Lagos and international partner campaigns.',
     gridSpan: 'standard',
     prices: {
-      sprint: 396_000,
-      growth: 756_000,
-      flagship: 1_332_000,
+      sprint: 316_800,
+      growth: 604_800,
+      flagship: 1_065_600,
     },
     days: {
       sprint: 2,
@@ -232,9 +232,9 @@ export const SCOPE_PILLARS: ScopePillarConfig[] = [
     outcomeDetail: 'Instant response routing across web, email, and WhatsApp.',
     gridSpan: 'standard',
     prices: {
-      sprint: 540_000,
-      growth: 1_044_000,
-      flagship: 1_980_000,
+      sprint: 432_000,
+      growth: 835_200,
+      flagship: 1_584_000,
     },
     days: {
       sprint: 2,
@@ -314,7 +314,7 @@ export interface ScopeEstimate {
 }
 
 /**
- * Formats an integer Naira amount with the ₦ symbol and comma separators (e.g. ₦360,000).
+ * Formats an integer Naira amount with the ₦ symbol and comma separators (e.g. ₦288,000).
  */
 export function formatNaira(amount: number): string {
   const safe = Math.max(0, Math.round(amount));
@@ -381,7 +381,7 @@ export function calculateScopeEstimate(
  */
 export function buildScopeBriefMessage(estimate: ScopeEstimate): string {
   if (estimate.selectedPillars.length === 0) {
-    return 'I would like to discuss a custom 48h Rapid Sprint starting from ₦360,000.';
+    return 'I would like to discuss a custom 48h Rapid Sprint starting from ₦288,000.';
   }
   const pillarNames = estimate.selectedPillars.map((p) => p.title).join(', ');
   const savingsLine =

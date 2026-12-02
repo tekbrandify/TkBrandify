@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useBodyScrollLock } from '../utils/scrollLock';
 import { useLenis } from './LenisProvider';
 
 export type LegalDocType = 'privacy' | 'terms';
@@ -10,6 +11,7 @@ interface LegalModalProps {
 
 export default function LegalModal({ doc, onClose }: LegalModalProps) {
   const lenis = useLenis();
+  useBodyScrollLock(Boolean(doc));
 
   useEffect(() => {
     if (!doc) return;
@@ -36,13 +38,16 @@ export default function LegalModal({ doc, onClose }: LegalModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-modal-title"
-      className="fixed inset-0 z-[130] flex items-center justify-center px-4 sm:px-6 bg-black/80 backdrop-blur-md"
+      data-lenis-prevent=""
+      data-lenis-prevent-touch=""
+      data-lenis-prevent-wheel=""
+      className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:px-6 bg-black/80 backdrop-blur-md overscroll-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0d0d0d] text-white p-6 sm:p-8 space-y-6">
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+      <div className="relative w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[85dvh] flex flex-col overflow-hidden rounded-none sm:rounded-3xl border-0 sm:border sm:border-white/15 bg-[#0d0d0d] text-white">
+        <div className="shrink-0 flex items-start justify-between gap-4 border-b border-white/10 p-5 sm:p-8 sm:pb-4 bg-[#0d0d0d]">
           <div>
             <p className="text-xs uppercase tracking-widest text-[#F16B0D]">
               TekBrandify® Studio • Lagos, Nigeria
@@ -56,13 +61,21 @@ export default function LegalModal({ doc, onClose }: LegalModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close legal document"
-            className="shrink-0 size-10 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center cursor-pointer transition-colors"
+            className="shrink-0 size-11 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center cursor-pointer transition-colors"
           >
             <span aria-hidden="true" className="text-lg leading-none">
               ×
             </span>
           </button>
         </div>
+
+        <div
+          data-lenis-prevent=""
+          data-lenis-prevent-touch=""
+          data-lenis-prevent-wheel=""
+          style={{ WebkitOverflowScrolling: 'touch' }}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-8 sm:pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] space-y-6"
+        >
 
         {isPrivacy ? (
           <div className="space-y-4 text-sm text-white/75 leading-relaxed">
@@ -161,6 +174,7 @@ export default function LegalModal({ doc, onClose }: LegalModalProps) {
           >
             Close
           </button>
+        </div>
         </div>
       </div>
     </div>

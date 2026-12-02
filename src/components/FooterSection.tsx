@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { SERVICE_PILLARS } from '../data/tekbrandifyData';
 import {
+  InquiryFieldKey,
   buildWhatsAppUrl,
   encodeNetlifyFormPayload,
   formatLagosDateTime,
@@ -27,19 +28,56 @@ export default function FooterSection() {
   ]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<InquiryFieldKey, string>>>({});
   const [referenceId, setReferenceId] = useState('');
   const [lagosTimestamp, setLagosTimestamp] = useState('');
   const [deliveryNote, setDeliveryNote] = useState('');
   const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
 
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+
   const toggleService = (title: string) => {
     setSelectedServices((prev) =>
       prev.includes(title) ? prev.filter((item) => item !== title) : [...prev, title]
     );
+    setFieldErrors((prev) => ({ ...prev, services: undefined }));
+  };
+
+  const clearFieldError = (field: InquiryFieldKey) => {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+    if (errorMsg) {
+      setErrorMsg('');
+    }
+  };
+
+  const focusInvalidField = (field?: InquiryFieldKey) => {
+    const refMap: Partial<
+      Record<InquiryFieldKey, React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>>
+    > = {
+      name: nameInputRef,
+      email: emailInputRef,
+      phone: phoneInputRef,
+      message: messageInputRef,
+    };
+    const target = field ? refMap[field]?.current : null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
 
   const whatsappUrl = buildWhatsAppUrl({
@@ -54,15 +92,19 @@ export default function FooterSection() {
     const check = validateInquiryPayload({
       name,
       email,
+      phone,
       services: selectedServices,
       message,
     });
     if (!check.valid) {
       setErrorMsg(check.error || 'Please complete your name, valid email, and project brief.');
+      setFieldErrors(check.fieldErrors || {});
+      focusInvalidField(check.firstErrorField);
       return;
     }
 
     setErrorMsg('');
+    setFieldErrors({});
     setSubmitting(true);
     let refCode = generateInquiryRef();
     let timestamp = formatLagosDateTime(new Date());
@@ -77,7 +119,7 @@ export default function FooterSection() {
           referenceId: refCode,
           name: name.trim(),
           email: email.trim(),
-          phone: '',
+          phone: phone.trim(),
           services: selectedServices.join(', ') || '48h Rapid Sprint',
           message: message.trim(),
           lagosTimestamp: timestamp,
@@ -94,31 +136,30 @@ export default function FooterSection() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           services: selectedServices,
           message: message.trim(),
         }),
       });
-      if (res.status === 400 || res.status === 429) {
+      if (!res.ok) {
         const errData = await res.json().catch(() => null);
         setErrorMsg(
           errData?.error ||
-            'Please verify your details or wait a moment before sending another brief.'
+            'Could not send your brief right now. Please try again or continue directly on WhatsApp.'
         );
         setSubmitting(false);
         return;
       }
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.inquiry?.referenceId) refCode = data.inquiry.referenceId;
-        if (data?.inquiry?.lagosTimestamp) timestamp = data.inquiry.lagosTimestamp;
-        if (data?.emailDelivery?.sent) {
-          note = 'Brief delivered directly to support@tekbrandify.com.ng.';
-        } else if (data?.emailDelivery?.error) {
-          note = `Brief saved under ${refCode}. ${data.emailDelivery.error}`;
-        }
+      const data = await res.json();
+      if (data?.inquiry?.referenceId) refCode = data.inquiry.referenceId;
+      if (data?.inquiry?.lagosTimestamp) timestamp = data.inquiry.lagosTimestamp;
+      if (data?.emailDelivery?.sent) {
+        note = 'Brief delivered directly to support@tekbrandify.com.ng.';
+      } else if (data?.emailDelivery?.error) {
+        note = `Brief saved under ${refCode}. ${data.emailDelivery.error}`;
       }
     } catch {
-      // Offline fallback preserves local reference code
+      note = `Brief queued locally (${refCode}). Tap Continue on WhatsApp to connect immediately.`;
     }
 
     try {
@@ -127,6 +168,7 @@ export default function FooterSection() {
         referenceId: refCode,
         name: name.trim(),
         email: email.trim(),
+        phone: phone.trim(),
         services: selectedServices,
         message: message.trim(),
         createdAt: new Date().toISOString(),
@@ -192,7 +234,7 @@ export default function FooterSection() {
           id="footer-inquiry"
           className="grid grid-cols-12 gap-[4vw] items-start max-[1025px]:grid-cols-1 max-[1025px]:gap-10"
         >
-          <div className="col-span-7 max-[1025px]:col-span-1 space-y-5">
+          <div className="col-span-7 max-[1025px]:col-span-1 space-y-5" aria-live="polite">
             {submitted ? (
               <div className="rounded-2xl border border-[#F16B0D]/45 bg-[#121212] p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -205,19 +247,19 @@ export default function FooterSection() {
                 {lagosTimestamp && (
                   <p className="text-xs font-mono text-white/50">Lagos WAT: {lagosTimestamp}</p>
                 )}
-                <div className="flex flex-wrap gap-3 pt-2">
+                <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
                   <a
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-6 py-3 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium"
+                    className="min-h-[48px] px-6 py-3 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium inline-flex items-center justify-center text-center"
                   >
                     Continue on WhatsApp
                   </a>
                   <button
                     type="button"
                     onClick={() => setSubmitted(false)}
-                    className="px-5 py-3 rounded-full border border-white/20 text-white text-sm cursor-pointer hover:bg-white/10 transition-colors"
+                    className="min-h-[48px] px-5 py-3 rounded-full border border-white/20 text-white text-sm cursor-pointer hover:bg-white/10 transition-colors"
                   >
                     Send Another Brief
                   </button>
@@ -227,7 +269,7 @@ export default function FooterSection() {
               <form onSubmit={handleSubmit} className="space-y-4 get-in-touch-form" noValidate>
                 <div className="space-y-2.5">
                   <p className="text-xs uppercase tracking-wider text-white/60">
-                    Select Service Pillars (Multi-Select)
+                    Select Service Pillars ({selectedServices.length} active)
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {SERVICE_PILLARS.map((pillar) => {
@@ -238,9 +280,9 @@ export default function FooterSection() {
                           type="button"
                           onClick={() => toggleService(pillar.title)}
                           aria-pressed={active}
-                          className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-full text-xs border transition-colors cursor-pointer whitespace-nowrap ${
+                          className={`min-h-[40px] sm:min-h-0 px-4 py-2 rounded-full text-xs border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F16B0D] ${
                             active
-                              ? 'bg-linear-to-r from-[#F16B0D] to-[#E61416] border-transparent text-white'
+                              ? 'bg-linear-to-r from-[#F16B0D] to-[#E61416] border-transparent text-white font-medium'
                               : 'bg-white/5 border-white/15 text-white/75 hover:border-white/40 hover:text-white'
                           }`}
                         >
@@ -251,43 +293,163 @@ export default function FooterSection() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
-                  <input
-                    type="text"
-                    aria-label="Footer Inquiry Name"
-                    placeholder="Your Name*"
-                    maxLength={120}
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full min-h-[48px] px-5 py-3.5 rounded-full bg-white/8 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
-                  />
-                  <input
-                    type="email"
-                    aria-label="Footer Inquiry Email"
-                    placeholder="Email Address*"
-                    maxLength={254}
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full min-h-[48px] px-5 py-3.5 rounded-full bg-white/8 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <label htmlFor="footer-inquiry-name" className="block text-xs font-medium text-white/75">
+                      Your Name <span className="text-[#F16B0D]">*</span>
+                    </label>
+                    <input
+                      ref={nameInputRef}
+                      id="footer-inquiry-name"
+                      name="name"
+                      type="text"
+                      required
+                      placeholder="e.g. Chidi Okonkwo"
+                      maxLength={120}
+                      autoComplete="name"
+                      value={name}
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? 'footer-name-error' : undefined}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        clearFieldError('name');
+                      }}
+                      className={`w-full min-h-[48px] px-4 py-3 rounded-2xl bg-white/8 border text-white text-base sm:text-sm focus:outline-none transition-colors ${
+                        fieldErrors.name
+                          ? 'border-[#F16B0D] bg-[#F16B0D]/10 focus:border-[#F16B0D]'
+                          : 'border-white/15 focus:border-[#F16B0D]'
+                      }`}
+                    />
+                    {fieldErrors.name && (
+                      <p id="footer-name-error" className="text-xs text-[#F16B0D]">
+                        {fieldErrors.name}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="footer-inquiry-email" className="block text-xs font-medium text-white/75">
+                      Email Address <span className="text-[#F16B0D]">*</span>
+                    </label>
+                    <input
+                      ref={emailInputRef}
+                      id="footer-inquiry-email"
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      required
+                      placeholder="name@company.com"
+                      maxLength={254}
+                      autoComplete="email"
+                      value={email}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email ? 'footer-email-error' : undefined}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        clearFieldError('email');
+                      }}
+                      className={`w-full min-h-[48px] px-4 py-3 rounded-2xl bg-white/8 border text-white text-base sm:text-sm focus:outline-none transition-colors ${
+                        fieldErrors.email
+                          ? 'border-[#F16B0D] bg-[#F16B0D]/10 focus:border-[#F16B0D]'
+                          : 'border-white/15 focus:border-[#F16B0D]'
+                      }`}
+                    />
+                    {fieldErrors.email && (
+                      <p id="footer-email-error" className="text-xs text-[#F16B0D]">
+                        {fieldErrors.email}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
-                <textarea
-                  rows={3}
-                  aria-label="Footer Inquiry Brief"
-                  placeholder="Project Brief & Target Launch*"
-                  maxLength={4000}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  className="w-full px-5 py-3.5 rounded-2xl bg-white/8 border border-white/15 text-white text-base sm:text-sm focus:outline-none focus:border-[#F16B0D]"
-                />
+                <div className="space-y-1.5">
+                  <label htmlFor="footer-inquiry-phone" className="block text-xs font-medium text-white/75">
+                    Phone / WhatsApp Number (Optional)
+                  </label>
+                  <input
+                    ref={phoneInputRef}
+                    id="footer-inquiry-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="+234 800 000 0000"
+                    maxLength={40}
+                    autoComplete="tel"
+                    value={phone}
+                    aria-invalid={Boolean(fieldErrors.phone)}
+                    aria-describedby={fieldErrors.phone ? 'footer-phone-error' : undefined}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      clearFieldError('phone');
+                    }}
+                    className={`w-full min-h-[48px] px-4 py-3 rounded-2xl bg-white/8 border text-white text-base sm:text-sm focus:outline-none transition-colors ${
+                      fieldErrors.phone
+                        ? 'border-[#F16B0D] bg-[#F16B0D]/10 focus:border-[#F16B0D]'
+                        : 'border-white/15 focus:border-[#F16B0D]'
+                    }`}
+                  />
+                  {fieldErrors.phone && (
+                    <p id="footer-phone-error" className="text-xs text-[#F16B0D]">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="footer-inquiry-brief" className="block text-xs font-medium text-white/75">
+                      Project Brief &amp; Target Launch <span className="text-[#F16B0D]">*</span>
+                    </label>
+                    <span className="text-[11px] text-white/45 tabular-nums">
+                      {message.length}/4000
+                    </span>
+                  </div>
+                  <textarea
+                    ref={messageInputRef}
+                    id="footer-inquiry-brief"
+                    name="message"
+                    rows={4}
+                    required
+                    data-lenis-prevent=""
+                    data-lenis-prevent-touch=""
+                    data-lenis-prevent-wheel=""
+                    placeholder="Describe your product goals, desired launch window, and scope..."
+                    maxLength={4000}
+                    value={message}
+                    aria-invalid={Boolean(fieldErrors.message)}
+                    aria-describedby={fieldErrors.message ? 'footer-message-error' : undefined}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      clearFieldError('message');
+                    }}
+                    className={`w-full min-h-[120px] px-4 py-3 rounded-2xl bg-white/8 border text-white text-base sm:text-sm focus:outline-none resize-y transition-colors ${
+                      fieldErrors.message
+                        ? 'border-[#F16B0D] bg-[#F16B0D]/10 focus:border-[#F16B0D]'
+                        : 'border-white/15 focus:border-[#F16B0D]'
+                    }`}
+                  />
+                  {fieldErrors.message && (
+                    <p id="footer-message-error" className="text-xs text-[#F16B0D]">
+                      {fieldErrors.message}
+                    </p>
+                  )}
+                </div>
 
                 {errorMsg && (
-                  <p role="alert" className="text-xs text-[#F16B0D]">
-                    {errorMsg}
-                  </p>
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-[#F16B0D]/45 bg-[#F16B0D]/10 px-4 py-3 text-xs text-white flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="text-[#F16B0D] font-medium">{errorMsg}</span>
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-white hover:text-[#F16B0D]"
+                    >
+                      Chat on WhatsApp
+                    </a>
+                  </div>
                 )}
 
                 <div className="space-y-3 pt-1">
@@ -295,7 +457,7 @@ export default function FooterSection() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="min-h-[48px] px-7 py-3.5 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer hover:opacity-95 transition-opacity disabled:opacity-60 text-center"
+                      className="min-h-[48px] px-7 py-3.5 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-60 text-center"
                     >
                       {submitting ? 'Submitting Inquiry...' : 'Submit Project Inquiry'}
                     </button>

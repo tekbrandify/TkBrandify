@@ -556,7 +556,9 @@ export default function AwardsSection() {
                       alt={award.title}
                       loading="lazy"
                       decoding="async"
-                      className="w-full h-full object-cover rounded-xl"
+                      className={`w-full h-full object-cover ${
+                        award.projectId === 'portrait-couture' ? 'object-top' : 'object-center'
+                      } rounded-xl`}
                       width={600}
                       height={400}
                     />

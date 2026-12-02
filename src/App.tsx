@@ -56,7 +56,7 @@ export default function App() {
   }, []);
 
   // Shared scope state connecting ServicesSection ("Systems That Speak to Your Market")
-  // directly to the Interactive Five Pillar Scope Explorer starting from ₦360,000
+  // directly to the Interactive Five Pillar Scope Explorer starting from ₦288,000
   const [selectedScopePillarIds, setSelectedScopePillarIds] = useState<string[]>([
     'brand-identity',
   ]);

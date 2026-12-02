@@ -136,9 +136,13 @@ export interface InquiryPayload {
   message: string;
 }
 
+export type InquiryFieldKey = 'name' | 'email' | 'phone' | 'message' | 'services';
+
 export interface InquiryValidationResult {
   valid: boolean;
   error?: string;
+  firstErrorField?: InquiryFieldKey;
+  fieldErrors?: Partial<Record<InquiryFieldKey, string>>;
 }
 
 /**
@@ -216,7 +220,7 @@ export function createRateLimiter(options: {
 }
 
 /**
- * Pure validator for project brief inquiries.
+ * Pure validator for project brief inquiries returning overall + per-field error details.
  */
 export function validateInquiryPayload(payload: Partial<InquiryPayload>): InquiryValidationResult {
   const rawName = typeof payload.name === 'string' ? payload.name : '';
@@ -229,72 +233,67 @@ export function validateInquiryPayload(payload: Partial<InquiryPayload>): Inquir
   const phone = rawPhone.trim();
   const message = rawMessage.trim();
 
-  if (!name || !email || !message) {
-    return {
-      valid: false,
-      error: 'Please enter your name, email address, and project brief.',
-    };
+  const fieldErrors: Partial<Record<InquiryFieldKey, string>> = {};
+
+  if (!name) {
+    fieldErrors.name = 'Please enter your full name.';
+  } else if (/[\r\n]/.test(rawName)) {
+    fieldErrors.name = 'Name must be a single line.';
+  } else if (name.length > INQUIRY_FIELD_LIMITS.nameMax) {
+    fieldErrors.name = `Name must be ${INQUIRY_FIELD_LIMITS.nameMax} characters or fewer.`;
   }
 
-  if (/[\r\n]/.test(rawName) || /[\r\n]/.test(rawEmail)) {
-    return {
-      valid: false,
-      error: 'Please enter a valid single-line name and email address.',
-    };
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  if (!email) {
+    fieldErrors.email = 'Please enter your email address.';
+  } else if (/[\r\n]/.test(rawEmail) || email.length > INQUIRY_FIELD_LIMITS.emailMax || !emailRegex.test(email)) {
+    fieldErrors.email = 'Please enter a valid email address.';
   }
 
-  if (name.length > INQUIRY_FIELD_LIMITS.nameMax) {
-    return {
-      valid: false,
-      error: `Name must be ${INQUIRY_FIELD_LIMITS.nameMax} characters or fewer.`,
-    };
+  if (phone) {
+    const digitCount = (phone.match(/\d/g) || []).length;
+    if (phone.length > INQUIRY_FIELD_LIMITS.phoneMax) {
+      fieldErrors.phone = `Phone number must be ${INQUIRY_FIELD_LIMITS.phoneMax} characters or fewer.`;
+    } else if (!/^[+\d\s().-]+$/.test(phone) || digitCount < 7) {
+      fieldErrors.phone = 'Please enter a valid phone or WhatsApp number.';
+    }
   }
 
-  if (email.length > INQUIRY_FIELD_LIMITS.emailMax) {
-    return {
-      valid: false,
-      error: 'Please enter a valid email address.',
-    };
-  }
-
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    return {
-      valid: false,
-      error: 'Please enter a valid email address.',
-    };
-  }
-
-  if (phone.length > INQUIRY_FIELD_LIMITS.phoneMax) {
-    return {
-      valid: false,
-      error: `Phone number must be ${INQUIRY_FIELD_LIMITS.phoneMax} characters or fewer.`,
-    };
-  }
-
-  if (message.length > INQUIRY_FIELD_LIMITS.messageMax) {
-    return {
-      valid: false,
-      error: `Project brief must be ${INQUIRY_FIELD_LIMITS.messageMax} characters or fewer.`,
-    };
+  if (!message) {
+    fieldErrors.message = 'Please share a brief description of your project goals.';
+  } else if (message.length > INQUIRY_FIELD_LIMITS.messageMax) {
+    fieldErrors.message = `Project brief must be ${INQUIRY_FIELD_LIMITS.messageMax} characters or fewer.`;
   }
 
   if (Array.isArray(payload.services)) {
     if (payload.services.length > INQUIRY_FIELD_LIMITS.servicesMaxItems) {
-      return {
-        valid: false,
-        error: `Please select up to ${INQUIRY_FIELD_LIMITS.servicesMaxItems} service pillars.`,
-      };
+      fieldErrors.services = `Please select up to ${INQUIRY_FIELD_LIMITS.servicesMaxItems} service pillars.`;
+    } else {
+      const invalidService = payload.services.some(
+        (s) => typeof s !== 'string' || s.trim().length > INQUIRY_FIELD_LIMITS.serviceItemMax
+      );
+      if (invalidService) {
+        fieldErrors.services = 'One or more selected service pillars are invalid.';
+      }
     }
-    const invalidService = payload.services.some(
-      (s) => typeof s !== 'string' || s.trim().length > INQUIRY_FIELD_LIMITS.serviceItemMax
-    );
-    if (invalidService) {
-      return {
-        valid: false,
-        error: 'One or more selected service pillars are invalid.',
-      };
-    }
+  }
+
+  const order: InquiryFieldKey[] = ['name', 'email', 'phone', 'message', 'services'];
+  const firstErrorField = order.find((key) => Boolean(fieldErrors[key]));
+
+  if (firstErrorField) {
+    const missingMultiple =
+      (!name ? 1 : 0) + (!email ? 1 : 0) + (!message ? 1 : 0) >= 2;
+    const summaryError = missingMultiple
+      ? 'Please complete your name, email address, and project brief.'
+      : fieldErrors[firstErrorField];
+
+    return {
+      valid: false,
+      error: summaryError,
+      firstErrorField,
+      fieldErrors,
+    };
   }
 
   return { valid: true };

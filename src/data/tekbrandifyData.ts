@@ -12,6 +12,7 @@ export interface CaseStudyProject {
   solution: string;
   deliverables: string[];
   liveUrl: string;
+  imgPosition?: 'top' | 'center';
 }
 
 export const SHOWCASE_PROJECTS: CaseStudyProject[] = [
@@ -60,24 +61,25 @@ export const SHOWCASE_PROJECTS: CaseStudyProject[] = [
     liveUrl: '#footer',
   },
   {
-    id: 'kora-pay',
-    name: 'Kora Pay',
-    tags: ['Web Development', 'Brand Strategy'],
-    imgSrc: '/media/portfolio-img-3.04bada5ydkt1h.webp',
-    client: 'Kora Pan-African Treasury Network',
+    id: 'portrait-couture',
+    name: 'Portrait Couture',
+    tags: ['Headless E-Commerce', 'Brand Identity'],
+    imgSrc: '/media/portrait-couture-showcase.png',
+    imgPosition: 'top',
+    client: 'Portrait Couture Atelier — Ojo, Lagos',
     year: '2026',
     sprintDuration: '48h Rapid Sprint',
-    roasMetric: '4.6x Blended ROAS',
-    retentionImpact: '$1.8B+ Annualized Volume',
+    roasMetric: '4.7x Blended ROAS',
+    retentionImpact: '₦199K–₦320K Drops Sold Out',
     challenge:
-      'Expanding cross-border settlement across 14 African and European corridors demanded institutional trust, developer-first documentation clarity, and a commanding new brand narrative.',
+      'Portrait Couture in Ojo, Lagos needed a luxury outerwear storefront capable of translating 480 GSM heavyweight fleece garments, single-needle French seams, and hand-drafted silhouettes into a tactile, sub-second Naira e-commerce flagship.',
     solution:
-      'We re-engineered the Kora Pay digital flagship from Lagos to London—unifying institutional positioning, interactive settlement calculators, and real-time API status architecture.',
+      'Directed alongside Kingsley, TekBrandify® engineered a kinetic alabaster-and-obsidian ecommerce experience featuring interactive hanging garment rails, Couture Orbit & Scene Rail lookbooks, Nigerian Naira checkout, private Lagos fitting bookings, and tracked DHL Express fulfillment.',
     deliverables: [
-      'Pan-African Brand Positioning & Visual Language',
-      'Full-Stack Next-Gen Web Platform & API Explorer',
-      'Interactive FX & Settlement Fee Simulator',
-      'Growth Attribution & Performance Marketing Engine',
+      'Interactive Hanging Garment Rail & Storefront Architecture',
+      'Couture Orbit & Scene Rail Editorial Lookbook',
+      'Nigerian Naira Checkout & Private Fitting Booking',
+      '48h Rapid Sprint Launch & Tracked DHL Fulfillment',
     ],
     liveUrl: '#footer',
   },
@@ -193,10 +195,10 @@ export const AWARDS_LIST = [
     projectId: 'nexus-ai',
   },
   {
-    title: 'Fintech Platform Excellence — Kora Pay',
-    meta: '2026 - WEBBY OFFICIAL SELECTION • 4.4X ROAS',
-    imgSrc: '/media/portfolio-img-3.04bada5ydkt1h.webp',
-    projectId: 'kora-pay',
+    title: 'E-Commerce Craft Distinction — Portrait Couture',
+    meta: '2026 - WEBBY OFFICIAL SELECTION • 48H RAPID SPRINT',
+    imgSrc: '/media/portrait-couture-showcase.png',
+    projectId: 'portrait-couture',
   },
   {
     title: 'Agency Partner Leadership — TekBrandify®',
@@ -227,12 +229,12 @@ export const TESTIMONIALS_LIST = [
   },
   {
     quote:
-      'We came in with an aggressive pan-African expansion deadline. TekBrandify® unified our brand strategy, rebuilt our developer experience, and shipped a flagship platform that outperformed every quarterly growth benchmark.',
-    name: 'Tunde Bakare',
-    role: 'VP Growth, Kora Pay',
+      'Working out of Ojo, Lagos, we wanted our 480 GSM heavyweight pieces and private fittings to feel unmistakable online. TekBrandify® shipped a custom Couture Orbit lookbook and Naira checkout flagship in 48 hours that sold out our launch drop.',
+    name: 'Kingsley Adeyemi',
+    role: 'Creative Director, Portrait Couture',
     image: '/media/testimonial-2.2mihuvuv56utd.webp',
-    metric: '$1.8B+ Annualized Vol.',
-    projectId: 'kora-pay',
+    metric: '4.7x Blended ROAS',
+    projectId: 'portrait-couture',
   },
   {
     quote:
