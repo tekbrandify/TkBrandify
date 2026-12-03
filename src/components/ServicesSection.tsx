@@ -3,6 +3,7 @@ import { ArrowUpRight, SlidersHorizontal } from '@phosphor-icons/react';
 import { SCOPE_PILLARS, formatNaira } from '../utils/scopeCalculator';
 import { usePrefersReducedMotion } from '../utils/usePrefersReducedMotion';
 import { useGetInTouchModal } from './GetInTouchModal';
+import { useLenis } from './LenisProvider';
 
 interface ServicesSectionProps {
   onSelectPillarForScope?: (pillarId: string) => void;
@@ -13,6 +14,7 @@ export default function ServicesSection({ onSelectPillarForScope }: ServicesSect
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
   const reducedMotion = usePrefersReducedMotion();
   const { openModal } = useGetInTouchModal();
+  const lenis = useLenis();
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -40,7 +42,11 @@ export default function ServicesSection({ onSelectPillarForScope }: ServicesSect
       onSelectPillarForScope(pillarId);
     }
     const target = document.getElementById('scope-explorer');
-    if (target) {
+    if (!target) return;
+    if (lenis && !reducedMotion) {
+      lenis.start();
+      lenis.scrollTo(target, { offset: -20, force: true });
+    } else {
       target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
     }
   };

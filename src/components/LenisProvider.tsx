@@ -12,6 +12,7 @@ export interface LenisInstance {
       immediate?: boolean;
       duration?: number;
       easing?: (t: number) => number;
+      force?: boolean;
     }
   ) => void;
   on: (event: string, callback: (...args: any[]) => void) => void;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock, MapPin, Menu, X } from 'lucide-react';
 import { formatLagosTime, getLagosTimeParts } from '../utils/copySplitter';
 import { useBodyScrollLock } from '../utils/scrollLock';
@@ -21,6 +21,7 @@ export default function Header() {
   const [clockPopoverOpen, setClockPopoverOpen] = useState(false);
 
   const clockOffsetRef = useRef<number>(0);
+  const pendingScrollIdRef = useRef<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const progressRef = useRef<HTMLDivElement>(null);
   const { openModal } = useGetInTouchModal();
@@ -154,16 +155,64 @@ export default function Header() {
     };
   }, [mobileMenuOpen, lenis]);
 
+  const performSectionScroll = useCallback(
+    (id: string) => {
+      const isHero = id === 'hero';
+      const target = document.getElementById(id);
+      if (!isHero && !target) return;
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      lenis?.start();
+
+      if (lenis && !prefersReduced) {
+        lenis.scrollTo(isHero ? 0 : target!, {
+          offset: isHero ? 0 : -20,
+          force: true,
+        });
+        return;
+      }
+
+      if (isHero) {
+        window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+        return;
+      }
+
+      const top = Math.max(0, target!.getBoundingClientRect().top + window.scrollY - 20);
+      window.scrollTo({ top, behavior: prefersReduced ? 'auto' : 'smooth' });
+    },
+    [lenis]
+  );
+
+  // Execute deferred navigation scroll AFTER mobile menu closes, body scroll lock releases, and Lenis restarts
+  useEffect(() => {
+    if (mobileMenuOpen || !pendingScrollIdRef.current) return;
+    const targetId = pendingScrollIdRef.current;
+    pendingScrollIdRef.current = null;
+
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        performSectionScroll(targetId);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [mobileMenuOpen, performSectionScroll]);
+
   const navigateToSection = (id: string) => {
-    setMobileMenuOpen(false);
     setClockPopoverOpen(false);
-    const target = document.getElementById(id);
-    if (!target) return;
-    if (lenis) {
-      lenis.scrollTo(target, { offset: -20 });
-    } else {
-      target.scrollIntoView({ behavior: 'smooth' });
+    if (mobileMenuOpen) {
+      pendingScrollIdRef.current = id;
+      setMobileMenuOpen(false);
+      return;
     }
+    performSectionScroll(id);
   };
 
   const lagosParts = getLagosTimeParts(new Date(nowMs));
