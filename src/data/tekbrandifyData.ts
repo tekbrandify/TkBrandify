@@ -64,7 +64,7 @@ export const SHOWCASE_PROJECTS: CaseStudyProject[] = [
     id: 'portrait-couture',
     name: 'Portrait Couture',
     tags: ['Headless E-Commerce', 'Brand Identity'],
-    imgSrc: '/media/portrait-couture-showcase.png',
+    imgSrc: '/media/portrait-couture-showcase.webp',
     imgPosition: 'top',
     client: 'Portrait Couture Atelier — Ojo, Lagos',
     year: '2026',
@@ -197,7 +197,7 @@ export const AWARDS_LIST = [
   {
     title: 'E-Commerce Craft Distinction — Portrait Couture',
     meta: '2026 - WEBBY OFFICIAL SELECTION • 48H RAPID SPRINT',
-    imgSrc: '/media/portrait-couture-showcase.png',
+    imgSrc: '/media/portrait-couture-showcase.webp',
     projectId: 'portrait-couture',
   },
   {

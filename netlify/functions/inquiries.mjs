@@ -42,7 +42,9 @@ const JSON_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_DIGIT_REGEX = /[0-9]/g;
+const PHONE_CHAR_REGEX = /^[+\d\s().-]+$/;
 
 function buildEmailPayload(inquiry, { fromEmail, toEmail, includeReplyTo = true } = {}) {
   const from = sanitizeHeaderValue(fromEmail || 'TekBrandify Studio <support@tekbrandify.com.ng>')
@@ -194,6 +196,17 @@ export const handler = async (event) => {
         body: JSON.stringify({
           ok: false,
           error: 'Please enter a valid single-line name and email address.',
+        }),
+      };
+    }
+
+    if (phone && (!PHONE_CHAR_REGEX.test(phone) || (phone.match(PHONE_DIGIT_REGEX) || []).length < 7)) {
+      return {
+        statusCode: 400,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: false,
+          error: 'Please enter a valid phone or WhatsApp number.',
         }),
       };
     }

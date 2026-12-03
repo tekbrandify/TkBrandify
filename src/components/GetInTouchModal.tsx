@@ -813,9 +813,22 @@ export function GetInTouchModalProvider({ children }: { children: React.ReactNod
                     <button
                       type="button"
                       onClick={() => {
-                        const tag = activeProject.tags[0];
+                        const projectPillarMap: Record<string, string[]> = {
+                          'aurelia-botanicals': ['Brand Identity', 'Web Development'],
+                          'nexus-ai': ['AI Integration & Automation', 'UI/UX Design'],
+                          'portrait-couture': ['Web Development', 'Brand Identity'],
+                          'veloce-mobility': ['UI/UX Design', 'Web Development'],
+                        };
+                        const mappedServices = projectPillarMap[activeProject.id] || [
+                          'Brand Identity',
+                          'Web Development',
+                        ];
+                        const briefNote = `Interested in a 48h Rapid Sprint inspired by ${activeProject.name} (${activeProject.tags.join(' • ')}).`;
                         closeCaseStudy();
-                        openModal(tag);
+                        openModal({
+                          services: mappedServices,
+                          presetBrief: briefNote,
+                        });
                       }}
                       className="min-h-[48px] px-6 py-3 rounded-full bg-linear-to-r from-[#F16B0D] to-[#E61416] text-white text-sm font-medium cursor-pointer text-center"
                     >
